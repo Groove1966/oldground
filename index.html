@@ -110,6 +110,23 @@ textarea{min-height:80px;resize:vertical}
 .bar2{height:10px;border-radius:10px;background:rgba(255,255,255,.1);overflow:hidden;margin:10px 0 6px}
 .bar2 i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
 .off{color:#ffb199;font-weight:700}
+.sbtn{flex:none;width:52px;height:52px;display:grid;place-items:center}
+.sbtn svg{width:22px;height:22px;stroke:var(--ink);fill:none;stroke-width:2.2;stroke-linecap:round}
+#search{position:fixed;z-index:1100;top:calc(var(--st) + 10px);left:calc(var(--sl) + 10px);right:calc(var(--sr) + 10px);padding:8px}
+.sform{display:flex;gap:6px;align-items:center}
+.sform input{flex:1;font-size:16px;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:#121211;color:var(--ink)}
+.sform .go{min-height:44px;padding:0 14px;border-radius:12px;background:var(--acc);color:#fff;font-weight:700}
+.results{list-style:none;margin:6px 0 0;padding:0;max-height:50vh;overflow-y:auto}
+.results li button{display:block;width:100%;text-align:left;min-height:48px;padding:8px 10px;border-radius:10px}
+.results li button:active,.results li button:focus-visible{background:rgba(255,255,255,.08)}
+.results b{display:block;font-size:15px}.results small{color:var(--dim);font-size:13px}
+.results .empty{font-size:14px;padding:8px 10px}
+.csearch{position:absolute;z-index:600;top:6px;left:84px;right:6px;padding:5px}
+.csearch .sform input,.csearch .sform .go{min-height:38px}
+.csearch .results{max-height:30vh}
+.lblBtn{position:absolute;z-index:600;left:8px;bottom:8px;min-height:36px;padding:0 12px;border-radius:10px;font-size:13px;font-weight:700}
+.lblBtn[aria-pressed=true]{background:var(--ink);color:#151514}
+.hit{width:18px;height:18px;border-radius:50%;background:var(--acc);border:3px solid #fff;box-shadow:0 0 0 8px rgba(255,90,54,.3)}
 @media (prefers-reduced-motion:reduce){.sheet{transition:none}}
 </style>
 </head>
@@ -118,7 +135,12 @@ textarea{min-height:80px;resize:vertical}
 
 <div id="top">
   <div id="chips" class="panel" role="toolbar" aria-label="Historical maps"></div>
+  <button id="searchBtn" class="panel sbtn" aria-label="Search for a place"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button>
   <button id="baseBtn" class="panel" aria-label="Switch base map">SAT</button>
+</div>
+<div id="search" class="panel" hidden>
+  <form class="sform" role="search"><input type="search" enterkeyhint="search" autocomplete="off" placeholder="Town, hamlet, road, or 43.83, -80.25" aria-label="Search for a place"><button class="go">Go</button><button type="button" class="x" id="searchClose" aria-label="Close search">✕</button></form>
+  <ul class="results" hidden></ul>
 </div>
 
 <div id="dock" class="panel">
@@ -142,6 +164,8 @@ textarea{min-height:80px;resize:vertical}
     <ul class="list" id="mapList"></ul>
     <label>Modern base map</label>
     <div class="seg" id="baseSeg"><button data-b="sat" aria-pressed="true">Satellite</button><button data-b="street" aria-pressed="false">Streets</button><button data-b="topo" aria-pressed="false">Topo</button></div>
+    <label>Town and road names on the map</label>
+    <div class="seg" id="lblSeg"><button data-v="1" aria-pressed="false">Show</button><button data-v="0" aria-pressed="true">Hide</button></div>
     <p class="note">Tip: add an 1877 atlas plate, a 1930s topo and the 1954 air photo for the same area, then tap the year chips up top to flip through time.</p>
 
     <h3>Offline areas</h3>
@@ -191,7 +215,9 @@ textarea{min-height:80px;resize:vertical}
 <div id="cal" role="dialog" aria-label="Line up the old map">
   <div class="bar"><button class="x" id="calCancel">Cancel</button><h2>Line up the old map</h2><button class="x" id="calPreview">Preview</button></div>
   <div class="pane"><div class="lm" id="calImg"></div><div class="cross"></div><span class="tag">Old map</span></div>
-  <div class="pane"><div class="lm" id="calMap"></div><div class="cross"></div><span class="tag">Today</span></div>
+  <div class="pane"><div class="lm" id="calMap"></div><div class="cross"></div><span class="tag">Today</span>
+    <div class="csearch panel"><form class="sform" role="search"><input type="search" enterkeyhint="search" autocomplete="off" placeholder="Find a town or road" aria-label="Find a place on today's map"><button class="go">Go</button></form><ul class="results" hidden></ul></div>
+    <button class="lblBtn panel" id="calLbl" aria-pressed="true">Labels</button></div>
   <div class="foot">
     <div id="calStat">Move both maps so the crosshairs sit on the same spot (a crossroads, church, bridge), then tap Add point. You need at least 3, spread far apart.</div>
     <button class="primary" id="calAdd">Add point</button>
@@ -251,6 +277,45 @@ function setBase(k){if(!bases[k])return;map.removeLayer(bases[baseKey]);baseKey=
 setBase(baseKey);
 $('#baseBtn').onclick=()=>{const ks=Object.keys(bases);setBase(ks[(ks.indexOf(baseKey)+1)%ks.length])};
 $$('#baseSeg button').forEach(b=>b.onclick=()=>setBase(b.dataset.b));
+const LBL_URLS=['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'];
+function labelLayer(m){if(!m.getPane('labels')){const p=m.createPane('labels');p.style.zIndex=450;p.style.pointerEvents='none'}
+  return L.layerGroup(LBL_URLS.map(u=>new FallbackTiles(u,{pane:'labels',maxNativeZoom:19,maxZoom:21})))}
+const mainLabels=labelLayer(map);
+function setLabels(on){on?mainLabels.addTo(map):mainLabels.remove();ls.set('labels',on);$$('#lblSeg button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.v==='1')===on))}
+setLabels(ls.get('labels',false));
+$$('#lblSeg button').forEach(b=>b.onclick=()=>setLabels(b.dataset.v==='1'));
+
+/* ---------- Place search (OpenStreetMap Nominatim: search on Go only, max 1 request a second) ---------- */
+let lastQ=0,hitMark=null;
+async function geosearch(q,m){
+  const c=q.match(/^\s*(-?\d{1,3}(?:\.\d+)?)\s*[,\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
+  if(c&&Math.abs(+c[1])<=90&&Math.abs(+c[2])<=180)return[{name:`${(+c[1]).toFixed(5)}, ${(+c[2]).toFixed(5)}`,sub:'Coordinates',lat:+c[1],lng:+c[2]}];
+  const wait=1100-(Date.now()-lastQ);if(wait>0)await new Promise(r=>setTimeout(r,wait));lastQ=Date.now();
+  const b=m.getBounds().pad(3);
+  const u='https://nominatim.openstreetmap.org/search?'+new URLSearchParams({q,format:'jsonv2',limit:'8',countrycodes:'ca,us','accept-language':'en',
+    viewbox:[b.getWest(),b.getNorth(),b.getEast(),b.getSouth()].map(v=>v.toFixed(4)).join(',')});
+  const r=await fetch(u);if(!r.ok)throw new Error('search '+r.status);
+  return (await r.json()).map(x=>{const parts=String(x.display_name||'').split(', '),bb=x.boundingbox;
+    return{name:x.name||parts[0],sub:[x.addresstype||x.type,parts.slice(1,4).join(', ')].filter(Boolean).join(' · '),lat:+x.lat,lng:+x.lon,
+      bb:bb&&[[+bb[0],+bb[2]],[+bb[1],+bb[3]]]}})}
+function goTo(m,r){if(r.bb&&L.latLngBounds(r.bb).isValid()&&L.latLng(r.bb[0]).distanceTo(L.latLng(r.bb[1]))>50)m.fitBounds(r.bb,{maxZoom:16,animate:false});else m.setView([r.lat,r.lng],17,{animate:false});
+  if(m===map){if(hitMark)hitMark.remove();hitMark=L.marker([r.lat,r.lng],{icon:L.divIcon({className:'',html:'<div class="hit"></div>',iconSize:[18,18],iconAnchor:[9,9]}),interactive:false}).addTo(map);setTimeout(()=>{if(hitMark){hitMark.remove();hitMark=null}},8000)}}
+function attachSearch(form,list,getMap,after){const input=form.querySelector('input');
+  form.onsubmit=async e=>{e.preventDefault();const q=input.value.trim();if(!q)return;input.blur();const m=getMap();
+    list.hidden=false;list.innerHTML='<li class="empty">Searching…</li>';
+    try{const rs=await geosearch(q,m);
+      list.innerHTML=rs.length?rs.map((r,i)=>`<li><button type="button" data-i="${i}"><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></button></li>`).join('')
+        :`<li class="empty">No match for “${esc(q)}”. Places that vanished may not be listed. Try the township, a nearby road, or coordinates like 43.83, -80.25.</li>`;
+      list.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{list.hidden=true;goTo(m,rs[+b.dataset.i]);after&&after()});
+      if(rs.length===1&&rs[0].sub==='Coordinates'){list.hidden=true;goTo(m,rs[0]);after&&after()}}
+    catch(err){list.innerHTML=`<li class="empty">${navigator.onLine?'Search isn\'t answering right now. Try again in a moment.':'Search needs signal. You can still type coordinates like 43.83, -80.25.'}</li>`}};
+  input.addEventListener('input',()=>{if(!input.value)list.hidden=true})}
+const sPanel=$('#search');
+attachSearch(sPanel.querySelector('form'),sPanel.querySelector('.results'),()=>map,()=>{sPanel.hidden=true;$('#top').style.visibility=''});
+$('#searchBtn').onclick=()=>{sPanel.hidden=false;$('#top').style.visibility='hidden';closeSheets();setTimeout(()=>sPanel.querySelector('input').focus(),50)};
+$('#searchClose').onclick=()=>{sPanel.hidden=true;$('#top').style.visibility='';sPanel.querySelector('.results').hidden=true};
+
 map.on('moveend',()=>ls.set('view',{c:[map.getCenter().lat,map.getCenter().lng],z:map.getZoom()}));
 
 /* ---------- Affine overlay: old map image warped onto today's map ---------- */
@@ -345,7 +410,10 @@ const ptIcon=n=>L.divIcon({className:'',html:`<div class="pt">${n}</div>`,iconSi
 function openCal(m){cal={m,pairs:m.points.map(p=>({...p})),isNew:!maps.some(x=>x.id===m.id)};$('#cal').classList.add('open');
   if(!calImgMap){calImgMap=L.map('calImg',{crs:L.CRS.Simple,minZoom:-6,maxZoom:5,zoomSnap:0.25,attributionControl:false,zoomControl:false});
     calLiveMap=L.map('calMap',{maxZoom:21,zoomSnap:0.25,attributionControl:false,zoomControl:false});
-    new FallbackTiles(SAT_URL,{maxNativeZoom:19,maxZoom:21}).addTo(calLiveMap)}
+    new FallbackTiles(SAT_URL,{maxNativeZoom:19,maxZoom:21}).addTo(calLiveMap);
+    const cl=labelLayer(calLiveMap).addTo(calLiveMap);
+    $('#calLbl').onclick=e=>{const on=e.currentTarget.getAttribute('aria-pressed')!=='true';e.currentTarget.setAttribute('aria-pressed',on);on?cl.addTo(calLiveMap):cl.remove()};
+    const cs=$('.csearch');attachSearch(cs.querySelector('form'),cs.querySelector('.results'),()=>calLiveMap)}
   if(calImgLayer)calImgMap.removeLayer(calImgLayer);
   const b=[[-m.h,0],[0,m.w]];calImgLayer=L.imageOverlay(urlFor(m),b).addTo(calImgMap);
   setTimeout(()=>{calImgMap.invalidateSize();calLiveMap.invalidateSize();calImgMap.fitBounds(b);
