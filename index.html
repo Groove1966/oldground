@@ -49,7 +49,9 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:34px;heigh
 input[type=range]::-moz-range-track{height:8px;border-radius:8px;background:linear-gradient(90deg,#6d6a63,#e9d9b8)}
 input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:var(--ink);border:3px solid #151514}
 #readout{font-size:12px;color:var(--dim);text-align:center;margin:-4px 0 6px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.btns{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.btns{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.btns button{position:relative}
+.badge{position:absolute;top:4px;right:4px;min-width:18px;height:18px;border-radius:9px;background:var(--acc);color:#fff;font:700 11px/18px system-ui;font-style:normal;padding:0 5px}
 .btns button{min-height:56px;border-radius:14px;background:rgba(255,255,255,.07);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11.5px;font-weight:600;color:var(--dim)}
 .btns button svg{width:22px;height:22px;stroke:var(--ink);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .btns button.on{background:var(--ink);color:#151514}.btns button.on svg{stroke:#151514}
@@ -66,7 +68,7 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 .ghost{min-height:44px;border-radius:12px;background:rgba(255,255,255,.08);padding:0 14px;font-weight:600}
 .danger{color:#ff8a7a}
 label{display:block;font-size:13px;color:var(--dim);margin:12px 0 5px}
-input[type=text],input[type=number],textarea,select{width:100%;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--line);background:#121211}
+input[type=text],input[type=number],input[type=tel],input[type=email],input[type=date],textarea,select{min-height:46px;-webkit-appearance:none;appearance:none;width:100%;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--line);background:#121211}
 textarea{min-height:80px;resize:vertical}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .list{list-style:none;margin:0;padding:0}
@@ -127,6 +129,24 @@ textarea{min-height:80px;resize:vertical}
 .lblBtn{position:absolute;z-index:600;left:8px;bottom:8px;min-height:36px;padding:0 12px;border-radius:10px;font-size:13px;font-weight:700}
 .lblBtn[aria-pressed=true]{background:var(--ink);color:#151514}
 .hit{width:18px;height:18px;border-radius:50%;background:var(--acc);border:3px solid #fff;box-shadow:0 0 0 8px rgba(255,90,54,.3)}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:14px}
+.pipe button{border-radius:12px;background:#121211;border:1px solid var(--line);padding:9px 4px;text-align:center}
+.pipe button[aria-pressed=true]{border-color:var(--ink);background:#262624}
+.pipe b{display:block;font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums}.pipe small{font-size:11.5px;color:var(--dim)}
+.sdot{width:14px;height:14px;border-radius:50%;flex:none}
+.due{color:var(--acc);font-weight:700}
+#prStatus button[aria-pressed=true][data-s=granted]{background:#3ccf6e;color:#0d2416}
+#prStatus button[aria-pressed=true][data-s=asked]{background:#ffc233;color:#2a1e00}
+#prStatus button[aria-pressed=true][data-s=declined]{background:#ff6b5a;color:#2a0a05}
+#prStatus button[aria-pressed=true][data-s=prospect]{background:#3aa0ff;color:#041a2e}
+.contact a{color:var(--acc2);font-weight:700;text-decoration:none;min-height:44px;display:inline-flex;align-items:center;padding:0 6px}
+.logi{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.logi time{color:var(--dim);white-space:nowrap;font-size:13px;min-width:62px}.logi span{flex:1}
+.logi button{color:var(--dim);min-width:36px;min-height:32px}
+#drawBar{position:fixed;z-index:1000;left:calc(var(--sl) + 10px);right:calc(var(--sr) + 10px);bottom:calc(var(--sb) + 10px);padding:12px}
+#drawBar .g{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:6px;margin-top:8px}
+#drawBar .g button{min-height:52px;padding:0 6px}
+#drawCross{position:fixed;z-index:999}
 @media (prefers-reduced-motion:reduce){.sheet{transition:none}}
 </style>
 </head>
@@ -150,6 +170,7 @@ textarea{min-height:80px;resize:vertical}
     <button id="gpsBtn" aria-label="Locate and follow me"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Locate</button>
     <button id="recBtn" aria-label="Record track"><svg viewBox="0 0 24 24"><path d="M4 18c3-6 6 2 9-4s4-6 7-8"/><circle cx="4" cy="18" r="1.5"/></svg>Track</button>
     <button id="pinBtn" aria-label="Drop a pin here"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>Pin</button>
+    <button id="landBtn" aria-label="Land permissions"><svg viewBox="0 0 24 24"><path d="M4 8l7-4 9 4-2 11-12 1z"/><path d="M9 13l2 2 4-4"/></svg>Land<i class="badge" id="landBadge" hidden></i></button>
     <button id="mapsBtn" aria-label="Historical maps"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Maps</button>
     <button id="logBtn" aria-label="Finds and leads log"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Log</button>
   </div>
@@ -211,6 +232,52 @@ textarea{min-height:80px;resize:vertical}
   </div>
 </section>
 
+<!-- Land sheet -->
+<section id="landSheet" class="sheet" aria-label="Land permissions">
+  <header><h2>Land permissions</h2><button class="x" data-close>Done</button></header>
+  <div class="body">
+    <div class="pipe" id="pipe"></div>
+    <div class="row"><button class="primary" id="newProp">+ New property</button></div>
+    <ul class="list" id="propList"></ul>
+    <div class="row" style="margin-top:14px"><button class="ghost" id="propCsv">Export CSV</button></div>
+    <p class="note">Landowner details stay on this phone only.</p>
+  </div>
+</section>
+
+<!-- Property sheet -->
+<section id="propSheet" class="sheet" aria-label="Property">
+  <header><h2 id="propTitle">New property</h2><button class="x" data-close>Cancel</button></header>
+  <div class="body">
+    <label for="prName">Property name</label><input id="prName" type="text" placeholder="Smith farm, back 40 by the creek">
+    <label>Status</label>
+    <div class="seg" id="prStatus"><button data-s="prospect">Prospect</button><button data-s="asked">Asked</button><button data-s="granted">Granted</button><button data-s="declined">Declined</button></div>
+    <p class="note" id="prStatusNote"></p>
+    <label>Boundary</label>
+    <p class="note" id="prBoundary" style="margin:0 0 8px"></p>
+    <div class="row"><button class="ghost" id="prDraw">Draw boundary</button><button class="ghost" id="prShow">Show on map</button></div>
+    <label for="prOwner">Landowner</label><input id="prOwner" type="text" autocomplete="off" placeholder="Dave and Linda Smith">
+    <div class="row" style="gap:12px;align-items:flex-start"><div style="flex:1"><label for="prPhone">Phone</label><input id="prPhone" type="tel"></div><div style="flex:1"><label for="prEmail">Email</label><input id="prEmail" type="email" autocapitalize="off"></div></div>
+    <div class="row contact" id="prContact"></div>
+    <label for="prAddr">Address or lot</label><input id="prAddr" type="text" placeholder="Con. 4, Lot 12, East Garafraxa">
+    <div class="row" style="gap:12px;align-items:flex-start"><div style="flex:1"><label for="prGranted">Permission date</label><input id="prGranted" type="date"></div><div style="flex:1"><label for="prExpires">Expires</label><input id="prExpires" type="date"></div></div>
+    <label for="prFollow">Next follow-up</label><input id="prFollow" type="date">
+    <label for="prTerms">Their rules</label><textarea id="prTerms" placeholder="Fill every hole, stay out of the hayfield until after first cut, show them what you find…"></textarea>
+    <label>Signed permission form</label>
+    <div class="row"><img id="prPhotoPrev" class="thumb" alt="" hidden><label class="ghost" style="display:inline-flex;align-items:center;margin:0;color:var(--ink)">Take or choose photo<input id="prPhoto" type="file" accept="image/*" hidden></label></div>
+    <label for="prNote">Contact log</label>
+    <div class="sform"><input id="prNote" type="text" placeholder="Knocked, talked to Dave, come back Saturday"><button type="button" class="go" id="prNoteAdd">Add</button></div>
+    <div id="prLog"></div>
+    <p class="note" id="prStats"></p>
+    <div class="row" style="margin-top:18px"><button class="primary" id="prSave">Save property</button><button class="ghost danger" id="prDelete" hidden>Delete</button></div>
+  </div>
+</section>
+
+<div id="drawBar" class="panel" hidden>
+  <div id="drawStat" class="note"></div>
+  <div class="g"><button class="primary" id="dAdd">Add corner</button><button class="ghost" id="dGps">My spot</button><button class="ghost" id="dUndo">Undo</button><button class="ghost" id="dDone">Done</button></div>
+</div>
+<div id="drawCross" class="cross" hidden></div>
+
 <!-- Calibrate screen -->
 <div id="cal" role="dialog" aria-label="Line up the old map">
   <div class="bar"><button class="x" id="calCancel">Cancel</button><h2>Line up the old map</h2><button class="x" id="calPreview">Preview</button></div>
@@ -240,8 +307,8 @@ const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.par
 
 /* ---------- IndexedDB ---------- */
 let dbp;
-function db(){return dbp||(dbp=new Promise((res,rej)=>{const r=indexedDB.open('oldground',1);
-  r.onupgradeneeded=()=>{const d=r.result;['maps','pins','tracks'].forEach(s=>d.objectStoreNames.contains(s)||d.createObjectStore(s,{keyPath:'id'}))};
+function db(){return dbp||(dbp=new Promise((res,rej)=>{const r=indexedDB.open('oldground',2);
+  r.onupgradeneeded=()=>{const d=r.result;['maps','pins','tracks','props'].forEach(s=>d.objectStoreNames.contains(s)||d.createObjectStore(s,{keyPath:'id'}))};
   r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))}
 async function tx(store,mode,fn){const d=await db();return new Promise((res,rej)=>{const t=d.transaction(store,mode),s=t.objectStore(store);const r=fn(s);t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)})}
 const all=s=>tx(s,'readonly',st=>st.getAll());
@@ -448,7 +515,8 @@ function startGps(){if(watchId!=null)return;if(!navigator.geolocation){toast('Th
   watchId=navigator.geolocation.watchPosition(onFix,err=>{toast(err.code===1?'Location blocked. Settings › Safari › Location › Allow.':'No GPS fix yet, still trying…')},{enableHighAccuracy:true,maximumAge:2000,timeout:20000})}
 function onFix(p){const ll=L.latLng(p.coords.latitude,p.coords.longitude);const first=!fix;fix={ll,acc:p.coords.accuracy,t:p.timestamp};
   gpsMark.setLatLng(ll).addTo(map);accCircle.setLatLng(ll).setRadius(fix.acc).addTo(map);
-  $('#readout').textContent=`${navigator.onLine?'':'No signal · '}${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)} · ±${Math.round(fix.acc)} m${tracking?` · track ${trackLen()}`:''}`;
+  const here=checkLand(ll),hs=here&&effStatus(here);
+  $('#readout').textContent=`${navigator.onLine?'':'No signal · '}${here?`${here.name} ${hs==='granted'?'✓':'(no permission)'} · `:''}±${Math.round(fix.acc)} m${tracking?` · track ${trackLen()}`:` · ${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}`}`;
   if(follow)map.panTo(ll,{animate:true});if(first&&follow)map.setView(ll,Math.max(map.getZoom(),17));
   if(tracking)addTrackPt(p)}
 $('#gpsBtn').onclick=()=>{startGps();follow=!follow;$('#gpsBtn').classList.toggle('on',follow);if(follow&&fix)map.setView(fix.ll,Math.max(map.getZoom(),17))};
@@ -479,7 +547,7 @@ $$('#pinType button').forEach(b=>b.onclick=()=>setPinType(b.dataset.t));
 function openPin(p){editing=p;photoBlob=p.photo||null;setPinType(p.type);
   $('#pinTitle').textContent=p.created?'Edit pin':'New pin';
   const mapName=(maps.find(m=>m.id===p.mapId)||{}).name;
-  $('#pinWhere').textContent=`${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}${p.acc?` · GPS ±${Math.round(p.acc)} m`:' · map centre (no GPS fix)'}${mapName?` · on ${mapName}`:''}`;
+  $('#pinWhere').textContent=`${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}${p.acc?` · GPS ±${Math.round(p.acc)} m`:' · map centre (no GPS fix)'}${mapName?` · old map: ${mapName}`:''}${(()=>{const pr=propAt(L.latLng(p.lat,p.lng));return pr?` · on ${pr.name}`:''})()}`;
   $('#pName').value=p.name||'';$('#pDepth').value=p.depth??'';$('#pVdi').value=p.vdi||'';$('#pNotes').value=p.notes||'';
   const pv=$('#pPhotoPrev');pv.hidden=!p.photo;pv.src=photoUrl(p);$('#pDelete').hidden=!p.created;openSheet('#pinSheet')}
 $('#pinBtn').onclick=()=>{const ll=fix&&(Date.now()-fix.t<30000)?fix.ll:map.getCenter();
@@ -491,6 +559,103 @@ $('#pSave').onclick=async()=>{const p=editing;Object.assign(p,{type:pinType,name
   if(!pins.includes(p))pins.push(p);drawPins();closeSheets();toast(p.type==='find'?'Find logged':'Lead saved')};
 $('#pDelete').onclick=async()=>{const b=$('#pDelete');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to delete';setTimeout(()=>{b.dataset.sure='';b.textContent='Delete'},3000);return}
   await del('pins',editing.id);pins=pins.filter(p=>p!==editing);drawPins();closeSheets()};
+
+/* ---------- Land permissions ---------- */
+const ST={prospect:{l:'Prospect',c:'#3aa0ff'},asked:{l:'Asked',c:'#ffc233'},granted:{l:'Granted',c:'#3ccf6e'},declined:{l:'Declined',c:'#ff6b5a'},expired:{l:'Expired',c:'#9a968e'}};
+const todayStr=()=>new Date().toLocaleDateString('en-CA');
+const addDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString('en-CA')};
+const niceDate=s=>{if(!s)return'';const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString([], {month:'short',day:'numeric',year:y===new Date().getFullYear()?undefined:'numeric'})};
+let props=[],pOrig=null,pDraft=null,propFilter='all',curPropId,drawPts=null,drawLine=null;
+const landPane=map.createPane('land');landPane.style.zIndex=420;
+const landLayer=L.layerGroup().addTo(map),drawMarks=L.layerGroup().addTo(map);
+const effStatus=p=>p.status==='granted'&&p.expires&&p.expires<todayStr()?'expired':(p.status||'prospect');
+function inPoly(ll,pts){let ins=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const [yi,xi]=pts[i],[yj,xj]=pts[j];
+  if(((yi>ll.lat)!==(yj>ll.lat))&&(ll.lng<(xj-xi)*(ll.lat-yi)/(yj-yi)+xi))ins=!ins}return ins}
+function areaM2(pts){if(!pts||pts.length<3)return 0;const R=6371008.8,k=Math.PI/180,c=Math.cos(pts[0][0]*k);let a=0;
+  const xy=pts.map(([la,ln])=>[R*ln*k*c,R*la*k]);for(let i=0;i<xy.length;i++){const [x1,y1]=xy[i],[x2,y2]=xy[(i+1)%xy.length];a+=x1*y2-x2*y1}return Math.abs(a)/2}
+const fmtArea=m2=>`${(m2/4046.86).toFixed(m2<40468?1:0)} acres (${(m2/1e4).toFixed(1)} ha)`;
+function propAt(ll){const ins=props.filter(p=>p.poly&&p.poly.length>2&&inPoly(ll,p.poly));return ins.find(p=>effStatus(p)==='granted')||ins[0]||null}
+function checkLand(ll){const here=propAt(ll),id=here?here.id:null;
+  if(curPropId!==undefined&&id!==curPropId){if(here){const s=effStatus(here);toast(s==='granted'?`On ${here.name}: permission granted ✓`:`On ${here.name}: ${ST[s].l.toLowerCase()}, no permission to hunt`)}
+    else{const prev=props.find(p=>p.id===curPropId);if(prev&&effStatus(prev)==='granted')toast(`You've left ${prev.name}'s boundary`)}}
+  curPropId=id;return here}
+function drawProps(){landLayer.clearLayers();props.forEach(p=>{if(!p.poly||p.poly.length<3)return;const s=effStatus(p);
+  L.polygon(p.poly,{pane:'land',color:ST[s].c,weight:3,fillOpacity:.1,dashArray:s==='granted'?null:'8 6'}).on('click',e=>{L.DomEvent.stopPropagation(e);if(!drawPts)openProp(p)}).addTo(landLayer)})}
+const dueList=()=>{const t=todayStr();return props.filter(p=>p.follow&&p.follow<=t&&!['declined'].includes(effStatus(p)))};
+function updBadge(){const n=dueList().length,b=$('#landBadge');b.hidden=!n;b.textContent=n}
+function renderLand(){const due=dueList(),t=todayStr(),cnt=s=>props.filter(p=>effStatus(p)===s).length;
+  const tiles=[['prospect','Prospects',cnt('prospect'),ST.prospect.c],['asked','Asked',cnt('asked'),ST.asked.c],['granted','Granted',cnt('granted'),ST.granted.c],['due','Follow-ups due',due.length,due.length?'var(--acc)':'var(--ink)']];
+  $('#pipe').innerHTML=tiles.map(([k,l,n,c])=>`<button data-f="${k}" aria-pressed="${propFilter===k}"><b style="color:${c}">${n}</b><small>${l}</small></button>`).join('');
+  $$('#pipe button').forEach(b=>b.onclick=()=>{propFilter=propFilter===b.dataset.f?'all':b.dataset.f;renderLand()});
+  const list=props.filter(p=>propFilter==='all'||(propFilter==='due'?due.includes(p):effStatus(p)===propFilter))
+    .sort((a,b)=>(a.follow||'9999').localeCompare(b.follow||'9999')||String(a.name).localeCompare(String(b.name)));
+  const l=$('#propList');
+  l.innerHTML=list.length?list.map(p=>{const s=effStatus(p),f=p.follow;const fl=f?(f<t?`<span class="due">Follow-up overdue (${niceDate(f)})</span>`:f===t?'<span class="due">Follow up today</span>':`Follow up ${niceDate(f)}`):'';
+    return `<li data-id="${esc(p.id)}"><span class="sdot" style="background:${ST[s].c}"></span><div class="t"><b>${esc(p.name)}</b><small>${ST[s].l}${p.owner?' · '+esc(p.owner):''}${p.poly&&p.poly.length>2?' · '+fmtArea(areaM2(p.poly)):''}${fl?'<br>'+fl:''}</small></div>${p.poly&&p.poly.length>2?'<button class="ghost" data-a="go">Map</button>':''}</li>`}).join('')
+    :`<li class="empty">${props.length?'Nothing in this group.':'No properties yet. Add farms you want to hunt as Prospects, give each a follow-up date, and work them up to Granted.'}</li>`;
+  l.querySelectorAll('li[data-id]').forEach(li=>{const p=props.find(x=>x.id===li.dataset.id);li.querySelector('.t').onclick=()=>openProp(p);
+    const g=li.querySelector('[data-a=go]');if(g)g.onclick=()=>{closeSheets();map.fitBounds(L.latLngBounds(p.poly).pad(.15))}})}
+function setPStatus(s){$$('#prStatus button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===s));pDraft.status=s;
+  const n=$('#prStatusNote');n.textContent='';
+  if(s==='asked'&&!$('#prFollow').value){$('#prFollow').value=addDays(3);n.textContent='Follow-up set for 3 days out. Change it if they gave you a day.'}
+  if(s==='granted'&&!$('#prGranted').value){$('#prGranted').value=todayStr();n.textContent='Permission date set to today.'}
+  if(s==='granted'&&$('#prFollow').value&&$('#prFollow').value<=todayStr())$('#prFollow').value=''}
+$$('#prStatus button').forEach(b=>b.onclick=()=>setPStatus(b.dataset.s));
+const PF={name:'#prName',owner:'#prOwner',phone:'#prPhone',email:'#prEmail',addr:'#prAddr',granted:'#prGranted',expires:'#prExpires',follow:'#prFollow',terms:'#prTerms'};
+function readPForm(){for(const k in PF)pDraft[k]=$(PF[k]).value.trim()}
+function renderContact(){const ph=$('#prPhone').value.replace(/[^\d+]/g,''),em=$('#prEmail').value.trim();
+  $('#prContact').innerHTML=(ph?`<a href="tel:${esc(ph)}">Call</a><a href="sms:${esc(ph)}">Text</a>`:'')+(em?`<a href="mailto:${esc(em)}">Email</a>`:'')}
+['#prPhone','#prEmail'].forEach(s=>$(s).addEventListener('input',renderContact));
+function renderPLog(){const lg=[...(pDraft.log||[])].sort((a,b)=>b.t-a.t);
+  $('#prLog').innerHTML=lg.map(e=>`<div class="logi"><time>${new Date(e.t).toLocaleDateString([], {month:'short',day:'numeric'})}</time><span>${esc(e.note)}</span><button data-t="${e.t}" aria-label="Remove note">✕</button></div>`).join('');
+  $$('#prLog button').forEach(b=>b.onclick=()=>{pDraft.log=pDraft.log.filter(e=>e.t!==+b.dataset.t);renderPLog()})}
+$('#prNoteAdd').onclick=()=>{const v=$('#prNote').value.trim();if(!v)return;(pDraft.log=pDraft.log||[]).push({t:Date.now(),note:v});$('#prNote').value='';renderPLog()};
+$('#prNote').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#prNoteAdd').click()}});
+async function renderPStats(){const el=$('#prStats');if(!pDraft.poly||pDraft.poly.length<3){el.textContent='';return}
+  const nf=pins.filter(x=>x.type==='find'&&inPoly(L.latLng(x.lat,x.lng),pDraft.poly)).length;let last=0,nt=0;
+  try{(await all('tracks')).forEach(t=>{if(t.points.some(q=>inPoly(L.latLng(q[0],q[1]),pDraft.poly))){nt++;last=Math.max(last,t.start)}})}catch(e){}
+  el.textContent=`${nf} find${nf===1?'':'s'} logged here · ${nt} hunt${nt===1?'':'s'}${last?` · last hunted ${new Date(last).toLocaleDateString()}`:''}`}
+function fillPForm(){const d=pDraft;$('#propTitle').textContent=pOrig?'Edit property':'New property';
+  for(const k in PF)$(PF[k]).value=d[k]||'';
+  $$('#prStatus button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===(d.status||'prospect')));$('#prStatusNote').textContent=effStatus(d)==='expired'?'Permission has expired. Time to ask again.':'';
+  const has=d.poly&&d.poly.length>2;$('#prBoundary').textContent=has?`${d.poly.length} corners · ${fmtArea(areaM2(d.poly))}`:'Not drawn yet. Draw it so OldGround can tell you when you are on this land.';
+  $('#prDraw').textContent=has?'Redraw boundary':'Draw boundary';$('#prShow').hidden=!has;
+  const pv=$('#prPhotoPrev');pv.hidden=!d.photo;if(d.photo)pv.src=URL.createObjectURL(d.photo);
+  $('#prDelete').hidden=!pOrig;renderContact();renderPLog();renderPStats()}
+function openProp(p){pOrig=p||null;pDraft=p?{...p,log:[...(p.log||[])],poly:p.poly?p.poly.map(x=>[...x]):null}:{id:uid(),status:'prospect',log:[],poly:null};
+  fillPForm();openSheet('#propSheet');$('#propSheet .body').scrollTop=0}
+$('#newProp').onclick=()=>openProp(null);
+$('#landBtn').onclick=()=>{renderLand();openSheet('#landSheet')};
+$('#prPhoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const r=await shrink(f,2000);pDraft.photo=r.blob;const pv=$('#prPhotoPrev');pv.src=URL.createObjectURL(r.blob);pv.hidden=false}catch(err){toast('Could not read that photo')}};
+$('#prPhotoPrev').onclick=()=>{if(pDraft.photo){const w=$('#prPhotoPrev');w.style.width=w.style.width?'':'100%';w.style.height=w.style.height?'':'auto'}};
+$('#prSave').onclick=async()=>{readPForm();const d=pDraft;d.name=d.name||d.owner||d.addr||'Unnamed property';d.updated=Date.now();if(!d.created)d.created=Date.now();
+  try{await put('props',d)}catch(e){toast('Could not save. Phone storage may be full.');return}
+  if(pOrig){Object.assign(pOrig,d);for(const k of Object.keys(pOrig))if(!(k in d))delete pOrig[k]}else props.push(d);
+  drawProps();updBadge();curPropId=undefined;closeSheets();renderLand();openSheet('#landSheet');toast(`Saved ${d.name}`)};
+$('#prDelete').onclick=async()=>{const b=$('#prDelete');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to delete';setTimeout(()=>{b.dataset.sure='';b.textContent='Delete'},3000);return}
+  await del('props',pOrig.id);props=props.filter(p=>p!==pOrig);drawProps();updBadge();closeSheets();renderLand();openSheet('#landSheet')};
+$('#prShow').onclick=()=>{readPForm();closeSheets();map.fitBounds(L.latLngBounds(pDraft.poly).pad(.15));toast('Tap the boundary to reopen this property')};
+
+/* Draw a boundary: crosshair + Add corner, or walk the line with My spot */
+function updDraw(){drawLine.setLatLngs(drawPts.length?drawPts:[]);drawMarks.clearLayers();
+  drawPts.forEach(pt=>L.circleMarker(pt,{pane:'land',radius:6,color:'#fff',weight:2,fillColor:'#ff5a36',fillOpacity:1,interactive:false}).addTo(drawMarks));
+  $('#drawStat').textContent=drawPts.length<3?`${drawPts.length} of 3+ corners. Put the crosshair on a corner and tap Add corner, or stand on it and tap My spot.`:`${drawPts.length} corners · ${fmtArea(areaM2(drawPts))}. Keep going round, then tap Done.`;
+  $('#dDone').textContent=drawPts.length<3?'Cancel':'Done'}
+$('#prDraw').onclick=()=>{readPForm();closeSheets();drawPts=(pDraft.poly||[]).map(x=>[...x]);
+  $('#dock').hidden=true;$('#drawBar').hidden=false;$('#drawCross').hidden=false;
+  drawLine=L.polygon([],{pane:'land',color:'#fff',weight:3,dashArray:'6 6',fillColor:'#ff5a36',fillOpacity:.12,interactive:false}).addTo(map);
+  if(drawPts.length>2)map.fitBounds(L.latLngBounds(drawPts).pad(.2));else if(fix)map.setView(fix.ll,Math.max(map.getZoom(),17));updDraw()};
+$('#dAdd').onclick=()=>{const c=map.getCenter();drawPts.push([c.lat,c.lng]);updDraw()};
+$('#dGps').onclick=()=>{startGps();if(!fix||Date.now()-fix.t>30000){toast('Waiting for a GPS fix…');return}
+  if(fix.acc>15)toast(`GPS is ±${Math.round(fix.acc)} m right now, so this corner may be off`);drawPts.push([fix.ll.lat,fix.ll.lng]);updDraw()};
+$('#dUndo').onclick=()=>{drawPts.pop();updDraw()};
+$('#dDone').onclick=()=>{if(drawPts.length>=3)pDraft.poly=drawPts;drawLine.remove();drawMarks.clearLayers();drawPts=null;
+  $('#dock').hidden=false;$('#drawBar').hidden=true;$('#drawCross').hidden=true;fillPForm();openSheet('#propSheet')};
+
+$('#propCsv').onclick=()=>{const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+  download(`oldground-land-${todayStr()}.csv`,['name,status,owner,phone,email,address,permission_date,expires,next_follow_up,rules,acres,contact_log',
+    ...props.map(p=>[p.name,ST[effStatus(p)].l,p.owner,p.phone,p.email,p.addr,p.granted,p.expires,p.follow,p.terms,p.poly&&p.poly.length>2?(areaM2(p.poly)/4046.86).toFixed(1):'',
+      (p.log||[]).map(e=>new Date(e.t).toLocaleDateString('en-CA')+': '+e.note).join(' | ')].map(q).join(','))].join('\n'),'text/csv')};
 
 /* ---------- Log + export ---------- */
 let logView='pins';
@@ -593,12 +758,12 @@ function closeSheets(){$$('.sheet.open').forEach(s=>s.classList.remove('open'))}
 $$('[data-close]').forEach(b=>b.onclick=closeSheets);
 $('#mapsBtn').onclick=()=>{renderMapList();renderAreas();renderEstimate();renderStorage();openSheet('#mapsSheet')};
 $('#logBtn').onclick=()=>{renderLog();openSheet('#logSheet')};
-map.on('click',closeSheets);
+map.on('click',()=>$$('#mapsSheet.open,#logSheet.open,#landSheet.open').forEach(s=>s.classList.remove('open')));
 
 /* ---------- Boot ---------- */
-(async()=>{try{maps=await all('maps');pins=await all('pins')}catch(e){toast('Storage unavailable: private browsing? Maps won\'t be saved.')}
+(async()=>{try{maps=await all('maps');pins=await all('pins');props=await all('props');drawProps();updBadge();const n=dueList().length;if(n)setTimeout(()=>toast(`${n} landowner follow-up${n>1?'s':''} due. Tap Land.`),1200)}catch(e){toast('Storage unavailable: private browsing? Maps won\'t be saved.')}
   if(activeId&&!maps.some(m=>m.id===activeId))activeId=null;showMap(activeId);drawPins()})();
-window.__og={fitAffine,map,cal:()=>[calImgMap,calLiveMap]}; // test hook
+window.__og={fitAffine,map,cal:()=>[calImgMap,calLiveMap],inPoly,areaM2}; // test hook
 }
 </script>
 </body>
