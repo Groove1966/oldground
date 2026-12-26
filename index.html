@@ -103,6 +103,10 @@ textarea{min-height:80px;resize:vertical}
 .pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.5)}
 .pin.find{background:#e8b923}.pin.lead{background:#b05cff}
 .hist-img{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;user-select:none;max-width:none!important;image-rendering:auto}
+.olbl{background:none;border:0}.olbl span{display:block;transform:translate(-50%,-50%);white-space:nowrap;font:600 11px/1.15 system-ui;color:#3b2a12;text-shadow:0 0 3px #fff8e6,0 0 3px #fff8e6,0 0 2px #fff8e6;text-align:center;pointer-events:none}
+.olbl small{display:block;font-weight:500;font-size:9px;color:#6b5634}
+.hold h4{margin:0 2px 6px;font:700 15px system-ui}.hold ul{margin:0 0 4px;padding:0 0 0 18px;font-size:14px;line-height:1.35}.hold ul small{color:var(--dim)}
+.hold .lotsrc{font-size:11px;color:var(--dim);margin:6px 2px 0}
 .hold .leaflet-popup-content-wrapper{background:var(--glass);color:var(--ink);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(12px)}
 .hold .leaflet-popup-tip{background:var(--glass)}.hold .leaflet-popup-content{margin:10px;min-width:190px}
 .hold .leaflet-popup-close-button{display:none}
@@ -552,6 +556,32 @@ const OVL={
   shade:{name:'Terrain shade',chip:'Shade',sub:'Esri World Hillshade. Covers everywhere but much coarser than LiDAR. Good for hills, valleys and old river terraces.',
     make:()=>new FallbackTiles(SHADE_URL,{maxNativeZoom:SHADE_MAXZ,maxZoom:21,attribution:'Hillshade © Esri'})}
 };
+/* ---------- 1877 landowners: McGill county-atlas names joined to Ontario's lot fabric ---------- */
+const OWN_FILES=[{id:'garafraxa',b:[43.66,-80.52,43.92,-80.09]}];const ownData={};
+const ownStyle={color:'#7a4a12',weight:1,opacity:.8,fillColor:'#f3d9a4',fillOpacity:.08};
+function ownLayer(){const g=L.featureGroup(),lbl=L.layerGroup();let loading=false;
+  const fill=async()=>{if(loading)return;loading=true;const vb=map.getBounds();
+    for(const f of OWN_FILES){if(ownData[f.id]||!vb.intersects(L.latLngBounds([f.b[0],f.b[1]],[f.b[2],f.b[3]])))continue;
+      try{ownData[f.id]=await (await fetch(`atlas/${f.id}.json`)).json()}catch(e){toast('1877 owners need a connection the first time.');continue}
+      const d=ownData[f.id];
+      d.lots.forEach(lt=>{const poly=L.polygon(lt.g.map(r=>r.map(([x,y])=>[y,x])),{...ownStyle,pane:g.options.pane,fillOpacity:lt.o?.08:0});
+        poly.on('click',e=>{L.DomEvent.stopPropagation(e);lotPopup(lt,d,e.latlng)});g.addLayer(poly);
+        if(lt.o){const c=poly.getBounds().getCenter(),sn=[...new Set(lt.o.map(o=>o.n.split(' ').pop()))];
+          lbl.addLayer(L.marker(c,{pane:g.options.pane,interactive:false,keyboard:false,icon:L.divIcon({className:'olbl',iconSize:[0,0],html:`<span>${esc(sn.slice(0,2).join(' / '))}${sn.length>2?' +':''}<small>Lot ${esc(lt.l)} · Con ${esc(lt.c)}</small></span>`})}))}});
+    }loading=false;showLbl()};
+  const showLbl=()=>{if(!map.hasLayer(g))return;map.getZoom()>=15?lbl.addTo(map):lbl.remove()};
+  g.on('add',()=>{fill();map.on('zoomend',showLbl);map.on('moveend',fill)});
+  g.on('remove',()=>{lbl.remove();map.off('zoomend',showLbl);map.off('moveend',fill)});
+  return g}
+function lotPopup(lt,d,ll){const el=document.createElement('div');
+  el.innerHTML=`<h4>Lot ${esc(lt.l)}, Concession ${esc(lt.c)}</h4><small>${esc(lt.o?[...new Set(lt.o.map(o=>o.t))].join(' / '):d.twp+' township')}</small>`+
+    (lt.o?`<ul>${lt.o.map(o=>`<li>${esc(o.n)} <small>${esc(String(o.y||''))}${o.o?' · '+esc(o.o):''}</small></li>`).join('')}</ul>`:'<small>No owner listed in the atlas for this lot.</small>')+
+    `<a class="sv" href="${svUrl(ll)}" target="_blank" rel="noopener">👁 Street View here</a><button data-a="pin">📍 Pin this lot as a lead</button><div class="lotsrc">Names: 1877 county atlas (McGill). Lot lines: Ontario lot fabric, ±100 m.</div>`;
+  const pop=L.popup({className:'hold',autoPanPadding:[20,90]}).setLatLng(ll).setContent(el).openOn(map);
+  el.querySelector('.sv').onclick=()=>map.closePopup(pop);
+  el.querySelector('[data-a=pin]').onclick=()=>{map.closePopup(pop);openPin({id:uid(),lat:ll.lat,lng:ll.lng,acc:null,picked:true,type:'lead',mapId:focusMapId(),
+    name:lt.o?`1877: ${lt.o.map(o=>o.n).join(', ')}`:`Lot ${lt.l} Con ${lt.c}`,notes:`Lot ${lt.l}, Con ${lt.c}, ${d.twp}${lt.o?' — 1877 owner: '+lt.o.map(o=>o.n).join(', '):''}`})}}
+OVL.owners={name:'1877 landowners',chip:'1877 owners',sub:'Lot lines with the owner names from the 1877 county atlas. Tap a lot for details. So far: Garafraxa (East and West).',make:ownLayer};
 async function detectLidar(){try{const r=await fetch(LIDAR_WMS+'?service=WMS&request=GetCapabilities&version=1.3.0');if(!r.ok)return;
   const x=new DOMParser().parseFromString(await r.text(),'text/xml');
   const names=[...x.getElementsByTagName('Layer')].map(l=>{const n=[...l.children].find(c=>c.localName==='Name');return n&&n.textContent.trim()}).filter(Boolean);
@@ -581,6 +611,7 @@ function syncStack(){ // make sure every map and overlay has a stack entry; drop
   const ids=new Set([...maps.filter(m=>m.T).map(m=>m.id),...topos.map(t=>'T:'+t.id)]);
   stack=stack.filter(e=>OVL[e.id]||ids.has(e.id));
   ['shade','lidar'].forEach((id,i)=>{if(!ent(id))stack.splice(i,0,{id,vis:false,op:70})});
+  if(!ent('owners'))stack.push({id:'owners',vis:false,op:100});
   ids.forEach(id=>{if(!ent(id))stack.push({id,vis:false,op:70})});
   const legacy=ls.get('active',null); // from the one-map-at-a-time version
   if(legacy&&ent(legacy)&&!ls.get('stackMigrated',false)){const e=ent(legacy);e.vis=true;e.op=ls.get('op',70);focusId=legacy}
@@ -601,11 +632,12 @@ function showLidar(on){on?setFocus('lidar'):hideLayer('lidar')}
 const focusMapId=()=>isMapId(focusId)?focusId:null;
 function renderChips(){const c=$('#chips');const ms=[...maps.filter(m=>m.T),...topos.map(t=>({id:'T:'+t.id,year:t.y,name:t.t}))].sort((a,b)=>(a.year||9999)-(b.year||9999));
   const chip=(id,label)=>{const e=ent(id),on=!!(e&&e.vis);return `<button class="chip${on&&focusId===id?' focus':''}" data-id="${esc(id)}" aria-pressed="${on}">${esc(label)}</button>`};
-  c.innerHTML=ms.map(m=>chip(m.id,m.year||m.name)).join('')+chip('lidar','LiDAR')
+  c.innerHTML=ms.map(m=>chip(m.id,m.year||m.name)).join('')+chip('owners','1877 owners')+chip('lidar','LiDAR')
     +`<button class="chip" data-id="" aria-pressed="${!stack.some(e=>e.vis)}">Today</button>`+(maps.length||topos.length?'':`<button class="chip add" id="chipAdd">+ Old map</button>`);
   c.querySelectorAll('.chip[data-id]').forEach(b=>b.onclick=()=>{const id=b.dataset.id,e=ent(id);
     if(!id){stack.forEach(x=>x.vis=false);focusId=null;applyStack();return}
     if(id==='lidar'){showLidar(!(e&&e.vis&&focusId==='lidar'));return}
+    if(id==='owners'){e&&e.vis?hideLayer('owners'):setFocus('owners');return}
     if(e&&e.vis&&focusId===id)hideLayer(id);else soloMap(id)});
   const a=$('#chipAdd');if(a)a.onclick=()=>$('#mapsBtn').click()}
 const EYE='<svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
