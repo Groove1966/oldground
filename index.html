@@ -173,6 +173,19 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
 .sign input{width:22px;height:22px;flex:none;margin:0;accent-color:var(--acc)}
 #signRead{font-size:13.5px;margin:6px 0 12px;padding:10px;border-radius:10px;background:rgba(95,158,90,.15)}
 #signRead:empty{display:none}
+.chip.focus{box-shadow:0 0 0 2px var(--acc) inset}
+.slider b#thenLbl{width:auto;min-width:36px;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lrow{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.lrow .eye{width:44px;height:44px;flex:none;border-radius:12px;background:rgba(255,255,255,.08);display:grid;place-items:center}
+.lrow .eye svg{width:22px;height:22px;stroke:var(--dim);fill:none;stroke-width:2}
+.lrow .eye[aria-pressed=true]{background:var(--ink)}.lrow .eye[aria-pressed=true] svg{stroke:#151514}
+.lrow .t{flex:1}.lrow .t b{display:block;font-size:15px}.lrow .t small{color:var(--dim);font-size:12.5px;display:block}
+.lrow.focus .t b{color:var(--acc)}
+.lrow input[type=range]{height:30px;width:100%}
+.lrow .ord{display:flex;flex-direction:column;gap:4px}
+.lrow .ord button{width:40px;height:30px;border-radius:8px;background:rgba(255,255,255,.08);font-size:13px}
+.lrow .ord button:disabled{opacity:.25}
+.lbase{color:var(--dim);font-size:13px;padding:10px 0 0}
 @media (prefers-reduced-motion:reduce){.sheet{transition:none}}
 </style>
 </head>
@@ -191,26 +204,30 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
 </div>
 
 <div id="dock" class="panel">
-  <div class="slider"><b>Now</b><input id="op" type="range" min="0" max="100" value="70" aria-label="Old map opacity"><b>Then</b></div>
+  <div class="slider"><b>Now</b><input id="op" type="range" min="0" max="100" value="70" aria-label="Old map opacity"><b id="thenLbl">Then</b></div>
   <div id="readout">No GPS fix yet</div>
   <div class="btns">
     <button id="gpsBtn" aria-label="Locate and follow me"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Locate</button>
     <button id="recBtn" aria-label="Record track"><svg viewBox="0 0 24 24"><path d="M4 18c3-6 6 2 9-4s4-6 7-8"/><circle cx="4" cy="18" r="1.5"/></svg>Track</button>
     <button id="pinBtn" aria-label="Drop a pin here"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>Pin</button>
     <button id="landBtn" aria-label="Land permissions"><svg viewBox="0 0 24 24"><path d="M4 8l7-4 9 4-2 11-12 1z"/><path d="M9 13l2 2 4-4"/></svg>Land<i class="badge" id="landBadge" hidden></i></button>
-    <button id="mapsBtn" aria-label="Historical maps"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Maps</button>
+    <button id="mapsBtn" aria-label="Historical maps"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Layers</button>
     <button id="logBtn" aria-label="Finds and leads log"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Log</button>
   </div>
 </div>
 
 <!-- Maps sheet -->
 <section id="mapsSheet" class="sheet" aria-label="Historical maps">
-  <header><h2>Historical maps</h2><button class="x" data-close>Done</button></header>
+  <header><h2>Layers and maps</h2><button class="x" data-close>Done</button></header>
   <div class="body">
+    <h3 style="margin-top:0;border:0;padding:0">Layer stack</h3>
+    <p class="note" style="margin-top:0">Top of the list draws on top. Tap a name to put it on the Now/Then slider.</p>
+    <ul class="list" id="stackList"></ul>
+    <h3>Old maps</h3>
     <div class="row"><button class="primary" id="addMapBtn">+ Add a map from Photos or Files</button></div>
     <input id="mapFile" type="file" accept="image/*" hidden>
     <ul class="list" id="mapList"></ul>
-    <label>Modern base map</label>
+    <label>Modern base map (always at the bottom)</label>
     <div class="seg" id="baseSeg"><button data-b="sat" aria-pressed="true">Satellite</button><button data-b="street" aria-pressed="false">Streets</button><button data-b="topo" aria-pressed="false">Topo</button></div>
     <label>Town and road names on the map</label>
     <div class="seg" id="lblSeg"><button data-v="1" aria-pressed="false">Show</button><button data-v="0" aria-pressed="true">Hide</button></div>
@@ -222,7 +239,7 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
     <label>Sharpest detail to save</label>
     <div class="seg" id="zSeg"><button data-z="16" aria-pressed="false">Township</button><button data-z="17" aria-pressed="true">Farm</button><button data-z="18" aria-pressed="false">Field</button><button data-z="19" aria-pressed="false">Close-up</button></div>
     <label>Layers</label>
-    <div class="seg" id="lSeg"><button data-l="sat" aria-pressed="true">Satellite</button><button data-l="both" aria-pressed="false">Satellite + Topo</button></div>
+    <div class="seg" id="lSeg"><button data-l="sat" aria-pressed="true">Satellite</button><button data-l="both" aria-pressed="false">+ Topo</button><button data-l="lidar" aria-pressed="false">+ LiDAR</button><button data-l="all" aria-pressed="false">All</button></div>
     <div class="est"><span id="estArea"></span><b id="estSize"></b></div>
     <div id="dlBox" hidden><div class="bar2"><i id="dlBar"></i></div><div class="est"><span id="dlText"></span><button class="ghost" id="dlCancel">Stop</button></div><p class="note">Keep OldGround open on screen until it finishes. iPhone pauses downloads in the background. If it stops, tap Download again and it picks up where it left off.</p></div>
     <div class="row"><button class="primary" id="dlBtn">Download what's on screen</button></div>
@@ -362,7 +379,7 @@ const FallbackTiles=L.TileLayer.extend({
     tile.style.overflow='hidden';img.alt='';img.draggable=false;img.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;max-width:none';tile.appendChild(img);
     let dz=0;const load=()=>{const s=2**dz,x=Math.floor(c.x/s),y=Math.floor(c.y/s);
       img.style.width=img.style.height=s*100+'%';img.style.left=-(c.x-x*s)*100+'%';img.style.top=-(c.y-y*s)*100+'%';
-      img.src=L.Util.template(this._url,L.extend({},this.options,{x,y,z:c.z-dz}))};
+      img.src=this.options.urlFn?this.options.urlFn(x,y,c.z-dz):L.Util.template(this._url,L.extend({},this.options,{x,y,z:c.z-dz}))};
     img.onload=()=>done(null,tile);img.onerror=()=>{if(dz<5&&c.z-dz>2){dz++;load()}else done(new Error('tile'),tile)};
     load();return tile}
 });
@@ -382,7 +399,7 @@ $('#baseBtn').onclick=()=>{const ks=Object.keys(bases);setBase(ks[(ks.indexOf(ba
 $$('#baseSeg button').forEach(b=>b.onclick=()=>setBase(b.dataset.b));
 const LBL_URLS=['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
   'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'];
-function labelLayer(m){if(!m.getPane('labels')){const p=m.createPane('labels');p.style.zIndex=450;p.style.pointerEvents='none'}
+function labelLayer(m){if(!m.getPane('labels')){const p=m.createPane('labels');p.style.zIndex=465;p.style.pointerEvents='none'}
   return L.layerGroup(LBL_URLS.map(u=>new FallbackTiles(u,{pane:'labels',maxNativeZoom:19,maxZoom:21})))}
 const mainLabels=labelLayer(map);
 function setLabels(on){on?mainLabels.addTo(map):mainLabels.remove();ls.set('labels',on);$$('#lblSeg button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.v==='1')===on))}
@@ -448,7 +465,7 @@ function solve3(A,b){const M=A.map((r,i)=>[...r,b[i]]);
 const AffineOverlay=L.Layer.extend({
   initialize(url,w,h,T,opacity){this._url=url;this._w=w;this._h=h;this._T=T;this._op=opacity},
   onAdd(m){const img=this._img=L.DomUtil.create('img','hist-img leaflet-zoom-animated');img.src=this._url;img.alt='';img.draggable=false;
-    img.style.width=this._w+'px';img.style.height=this._h+'px';img.style.opacity=this._op;m.getPanes().overlayPane.appendChild(img);this._reset()},
+    img.style.width=this._w+'px';img.style.height=this._h+'px';img.style.opacity=this._op;m.getPane(this.options.pane||'overlayPane').appendChild(img);this._reset()},
   onRemove(){L.DomUtil.remove(this._img)},
   getEvents(){return{zoom:this._reset,viewreset:this._reset,zoomanim:this._anim}},
   setOpacity(o){this._op=o;if(this._img)this._img.style.opacity=o},
@@ -460,26 +477,92 @@ const AffineOverlay=L.Layer.extend({
   bounds(){const c=[[0,0],[this._w,0],[0,this._h],[this._w,this._h]].map(([x,y])=>MERC.unproject(applyT(this._T,x,y)));return L.latLngBounds(c)}
 });
 
-/* ---------- Historical maps state ---------- */
-let maps=[],activeId=ls.get('active',null),overlay=null;const urls={};
-const opEl=$('#op');opEl.value=ls.get('op',70);
+/* ---------- Layer stack: old maps, LiDAR and terrain shade, each with its own switch and opacity ---------- */
+let maps=[];const urls={};
+const opEl=$('#op');
 const urlFor=m=>urls[m.id]||(urls[m.id]=URL.createObjectURL(m.blob));
-function showMap(id){if(overlay){map.removeLayer(overlay);overlay=null}
-  activeId=id;ls.set('active',id);const m=maps.find(x=>x.id===id);
-  if(m&&m.T){overlay=new AffineOverlay(urlFor(m),m.w,m.h,m.T,opEl.value/100).addTo(map)}
-  renderChips();renderMapList()}
-opEl.oninput=()=>{overlay&&overlay.setOpacity(opEl.value/100);ls.set('op',+opEl.value)};
-function renderChips(){const c=$('#chips');
-  c.innerHTML=[...maps].sort((a,b)=>(a.year||9999)-(b.year||9999)).map(m=>`<button class="chip" data-id="${esc(m.id)}" aria-pressed="${m.id===activeId}">${esc(m.year||m.name)}</button>`).join('')
-    +`<button class="chip" data-id="" aria-pressed="${!activeId}">Today</button>`+(maps.length?'':`<button class="chip add" id="chipAdd">+ Old map</button>`);
-  c.querySelectorAll('.chip[data-id]').forEach(b=>b.onclick=()=>{showMap(b.dataset.id||null);if(b.dataset.id&&opEl.value<15){opEl.value=70;opEl.oninput()}});
+const LIDAR_WMS='https://datacube.services.geo.ca/ows/elevation';
+const SHADE_URL='https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}';
+let lidarCfg=ls.get('lidarCfg',{layer:'dtm-hillshade',crs:'EPSG:3857'});
+const HALF=20037508.342789244,LIDAR_MAXZ=17,SHADE_MAXZ=16;
+function wmsUrl(x,y,z){const sz=2*HALF/2**z,x0=-HALF+x*sz,y1=HALF-y*sz;let bb;
+  if(lidarCfg.crs==='EPSG:4326'){const nw=L.CRS.EPSG3857.unproject(L.point(x0,y1)),se=L.CRS.EPSG3857.unproject(L.point(x0+sz,y1-sz));bb=[se.lat,nw.lng,nw.lat,se.lng].map(v=>v.toFixed(7))}
+  else bb=[x0,y1-sz,x0+sz,y1].map(v=>v.toFixed(2));
+  return `${LIDAR_WMS}?service=WMS&version=1.3.0&request=GetMap&layers=${encodeURIComponent(lidarCfg.layer)}&styles=&format=image%2Fpng&transparent=true&crs=${lidarCfg.crs}&width=512&height=512&bbox=${bb.join(',')}`}
+let lidarOk=0,lidarErr=0,lidarWarned=false;
+const OVL={
+  lidar:{name:'LiDAR bare earth',chip:'LiDAR',sub:'Natural Resources Canada, about 1 m detail where flown. Blank = not flown yet. Straight lines, squares and hollows are lanes, foundations and cellar holes.',
+    make:()=>new FallbackTiles('',{urlFn:wmsUrl,maxNativeZoom:LIDAR_MAXZ,maxZoom:21,attribution:'LiDAR © NRCan (OGL-Canada)'})
+      .on('tileload',()=>lidarOk++).on('tileerror',()=>{lidarErr++;if(!lidarWarned&&lidarErr>6&&!lidarOk){lidarWarned=true;toast(navigator.onLine?'The LiDAR service isn\'t answering right now. Try again later.':'No signal: LiDAR shows only in downloaded areas.')}})},
+  shade:{name:'Terrain shade',chip:'Shade',sub:'Esri World Hillshade. Covers everywhere but much coarser than LiDAR. Good for hills, valleys and old river terraces.',
+    make:()=>new FallbackTiles(SHADE_URL,{maxNativeZoom:SHADE_MAXZ,maxZoom:21,attribution:'Hillshade © Esri'})}
+};
+async function detectLidar(){try{const r=await fetch(LIDAR_WMS+'?service=WMS&request=GetCapabilities&version=1.3.0');if(!r.ok)return;
+  const x=new DOMParser().parseFromString(await r.text(),'text/xml');
+  const names=[...x.getElementsByTagName('Layer')].map(l=>{const n=[...l.children].find(c=>c.localName==='Name');return n&&n.textContent.trim()}).filter(Boolean);
+  const pick=names.find(n=>/^dtm.*hillshade/i.test(n))||names.find(n=>/hillshade/i.test(n)&&!/dsm/i.test(n))||names.find(n=>/hillshade/i.test(n));if(!pick)return;
+  const crs=new Set([...x.getElementsByTagName('CRS'),...x.getElementsByTagName('SRS')].map(c=>c.textContent.trim()));
+  const cfg={layer:pick,crs:crs.has('EPSG:3857')?'EPSG:3857':crs.has('EPSG:4326')?'EPSG:4326':'EPSG:3857'};
+  if(cfg.layer!==lidarCfg.layer||cfg.crs!==lidarCfg.crs){lidarCfg=cfg;ls.set('lidarCfg',cfg);if(lyr.lidar)lyr.lidar.redraw()}}catch(e){}}
+let stack=ls.get('stack',[]),focusId=ls.get('focus',null);const lyr={};
+const isMapId=id=>!!id&&!OVL[id];
+const ent=id=>stack.find(e=>e.id===id);
+const nameOf=id=>OVL[id]?OVL[id].name:((maps.find(m=>m.id===id)||{}).name||'Old map');
+const chipOf=id=>OVL[id]?OVL[id].chip:(()=>{const m=maps.find(x=>x.id===id)||{};return String(m.year||m.name||'Map')})();
+function paneFor(id){const n='stk'+String(id).replace(/[^a-z0-9]/gi,'');if(!map.getPane(n)){const el=map.createPane(n);el.style.pointerEvents='none'}return n}
+function layerFor(id){if(lyr[id])return lyr[id];let l;
+  if(OVL[id])l=OVL[id].make();else{const m=maps.find(x=>x.id===id);if(!m||!m.T)return null;l=new AffineOverlay(urlFor(m),m.w,m.h,m.T,1)}
+  L.setOptions(l,{pane:paneFor(id)});return lyr[id]=l}
+function syncStack(){ // make sure every map and overlay has a stack entry; drop deleted maps
+  const ids=new Set(maps.filter(m=>m.T).map(m=>m.id));
+  stack=stack.filter(e=>OVL[e.id]||ids.has(e.id));
+  ['shade','lidar'].forEach((id,i)=>{if(!ent(id))stack.splice(i,0,{id,vis:false,op:70})});
+  ids.forEach(id=>{if(!ent(id))stack.push({id,vis:false,op:70})});
+  const legacy=ls.get('active',null); // from the one-map-at-a-time version
+  if(legacy&&ent(legacy)&&!ls.get('stackMigrated',false)){const e=ent(legacy);e.vis=true;e.op=ls.get('op',70);focusId=legacy}
+  ls.set('stackMigrated',true);
+  if(focusId&&!(ent(focusId)&&ent(focusId).vis))focusId=topVisible()}
+const topVisible=()=>{for(let i=stack.length-1;i>=0;i--)if(stack[i].vis)return stack[i].id;return null};
+function applyStack(){stack.forEach((e,i)=>{const pn=paneFor(e.id),el=map.getPane(pn);el.style.zIndex=401+i;el.style.opacity=e.op/100;
+    const l=layerFor(e.id);if(!l)return;if(e.vis&&!map.hasLayer(l))l.addTo(map);else if(!e.vis&&map.hasLayer(l))map.removeLayer(l)});
+  ls.set('stack',stack);ls.set('focus',focusId);syncSlider();renderChips();if($('#mapsSheet').classList.contains('open')){renderStack();renderMapList()}}
+function syncSlider(){const e=focusId&&ent(focusId);opEl.disabled=!e;opEl.value=e?e.op:0;$('#thenLbl').textContent=e?chipOf(focusId):'Then';
+  opEl.setAttribute('aria-label',e?`${nameOf(focusId)} opacity`:'No layer selected')}
+opEl.oninput=()=>{const e=focusId&&ent(focusId);if(!e)return;e.op=+opEl.value;map.getPane(paneFor(e.id)).style.opacity=e.op/100;ls.set('stack',stack);
+  const r=$(`#stackList li[data-id="${CSS.escape(e.id)}"] input`);if(r)r.value=e.op};
+function setFocus(id){const e=ent(id);if(!e)return;e.vis=true;if(e.op<15)e.op=70;focusId=id;applyStack()}
+function soloMap(id){stack.forEach(e=>{if(isMapId(e.id))e.vis=e.id===id});setFocus(id)}  // flip to one old map, leave LiDAR and shade as they are
+function hideLayer(id){const e=ent(id);if(!e)return;e.vis=false;if(focusId===id)focusId=topVisible();applyStack()}
+function showLidar(on){on?setFocus('lidar'):hideLayer('lidar')}
+const focusMapId=()=>isMapId(focusId)?focusId:null;
+function renderChips(){const c=$('#chips');const ms=[...maps].filter(m=>m.T).sort((a,b)=>(a.year||9999)-(b.year||9999));
+  const chip=(id,label)=>{const e=ent(id),on=!!(e&&e.vis);return `<button class="chip${on&&focusId===id?' focus':''}" data-id="${esc(id)}" aria-pressed="${on}">${esc(label)}</button>`};
+  c.innerHTML=ms.map(m=>chip(m.id,m.year||m.name)).join('')+chip('lidar','LiDAR')
+    +`<button class="chip" data-id="" aria-pressed="${!stack.some(e=>e.vis)}">Today</button>`+(maps.length?'':`<button class="chip add" id="chipAdd">+ Old map</button>`);
+  c.querySelectorAll('.chip[data-id]').forEach(b=>b.onclick=()=>{const id=b.dataset.id,e=ent(id);
+    if(!id){stack.forEach(x=>x.vis=false);focusId=null;applyStack();return}
+    if(id==='lidar'){showLidar(!(e&&e.vis&&focusId==='lidar'));return}
+    if(e&&e.vis&&focusId===id)hideLayer(id);else soloMap(id)});
   const a=$('#chipAdd');if(a)a.onclick=()=>$('#mapFile').click()}
+const EYE='<svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+function renderStack(){const l=$('#stackList');const rows=[...stack].reverse();
+  l.innerHTML=rows.map((e,ri)=>{const i=stack.length-1-ri,m=maps.find(x=>x.id===e.id);
+    const sub=OVL[e.id]?OVL[e.id].sub:`${m&&m.year?m.year+' · ':''}fit ±${Math.round((m&&m.rms)||0)} m`;
+    return `<li class="lrow${focusId===e.id?' focus':''}" data-id="${esc(e.id)}"><button class="eye" aria-pressed="${e.vis}" aria-label="Show or hide ${esc(nameOf(e.id))}">${EYE}</button>
+      <div class="t"><b>${esc(nameOf(e.id))}</b><small>${esc(sub)}</small><input type="range" min="0" max="100" value="${e.op}" aria-label="${esc(nameOf(e.id))} opacity"></div>
+      <div class="ord"><button data-mv="1" ${i===stack.length-1?'disabled':''} aria-label="Move up">▲</button><button data-mv="-1" ${i===0?'disabled':''} aria-label="Move down">▼</button></div></li>`}).join('')
+    +`<li class="lbase">Base map: ${({sat:'Satellite',street:'Streets',topo:'Topo'})[baseKey]} (change it below)</li>`;
+  l.querySelectorAll('li[data-id]').forEach(li=>{const id=li.dataset.id,e=ent(id);
+    li.querySelector('.eye').onclick=()=>{e.vis?hideLayer(id):(e.vis=true,focusId=focusId&&ent(focusId).vis?focusId:id,applyStack())};
+    li.querySelector('b').onclick=()=>setFocus(id);
+    li.querySelector('input').oninput=ev=>{e.op=+ev.target.value;map.getPane(paneFor(id)).style.opacity=e.op/100;if(focusId===id)opEl.value=e.op;ls.set('stack',stack)};
+    li.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{const i=stack.indexOf(e),j=i+(+b.dataset.mv);if(j<0||j>=stack.length)return;[stack[i],stack[j]]=[stack[j],stack[i]];applyStack();renderStack()})})}
 function renderMapList(){const l=$('#mapList');
   l.innerHTML=maps.length?[...maps].sort((a,b)=>(a.year||9999)-(b.year||9999)).map(m=>`<li data-id="${esc(m.id)}"><img class="thumb" src="${urlFor(m)}" alt=""><div class="t"><b>${esc(m.name)}</b><small>${esc(m.year||'Year unknown')} · ${m.points.length} points${m.rms!=null?` · ±${Math.round(m.rms)} m`:''}</small></div>
-    <button class="ghost" data-a="show">${m.id===activeId?'Showing':'Show'}</button><button class="ghost" data-a="more" aria-label="More">•••</button></li>`).join('')
+    <button class="ghost" data-a="show">${ent(m.id)&&ent(m.id).vis?'Showing':'Show'}</button><button class="ghost" data-a="more" aria-label="More">•••</button></li>`).join('')
     :`<li class="empty"><div><b>No old maps yet.</b><ol><li>Save a scan to your iPhone (a county atlas plate from Canadiana, an OCUL topo, a 1954 air photo).</li><li>Tap Add a map and pick it.</li><li>Line up 3 to 6 matching spots. That's it.</li></ol></div></li>`;
   l.querySelectorAll('li[data-id]').forEach(li=>{const id=li.dataset.id;
-    li.querySelector('[data-a=show]').onclick=()=>{showMap(id);if(overlay)map.fitBounds(overlay.bounds());closeSheets()};
+    li.querySelector('[data-a=show]').onclick=()=>{soloMap(id);const l=layerFor(id);if(l)map.fitBounds(l.bounds());closeSheets()};
     li.querySelector('[data-a=more]').onclick=()=>mapMenu(id)})}
 function mapMenu(id){const m=maps.find(x=>x.id===id);const li=$(`#mapList li[data-id="${CSS.escape(id)}"]`);
   if(li.nextElementSibling&&li.nextElementSibling.classList.contains('menu')){li.nextElementSibling.remove();return}
@@ -487,10 +570,10 @@ function mapMenu(id){const m=maps.find(x=>x.id===id);const li=$(`#mapList li[dat
   li.after(x);
   x.querySelector('[data-a=re]').onclick=()=>{closeSheets();openCal(m)};
   x.querySelector('[data-a=ren]').onclick=()=>{x.innerHTML=`<div style="flex:1"><label>Name</label><input type="text" id="rn" value="${esc(m.name)}"><label>Year</label><input type="number" id="ry" value="${esc(m.year||'')}"><div class="row" style="margin-top:10px"><button class="primary" id="rs">Save</button></div></div>`;
-    x.querySelector('#rs').onclick=async()=>{m.name=x.querySelector('#rn').value.trim()||m.name;m.year=parseInt(x.querySelector('#ry').value)||null;await put('maps',m);renderChips();renderMapList()}};
+    x.querySelector('#rs').onclick=async()=>{m.name=x.querySelector('#rn').value.trim()||m.name;m.year=parseInt(x.querySelector('#ry').value)||null;await put('maps',m);renderChips();renderStack();renderMapList()}};
   x.querySelector('[data-a=del]').onclick=async()=>{x.innerHTML=`<div class="row" style="flex:1"><span style="flex:1">Delete “${esc(m.name)}”?</span><button class="ghost danger" id="yes">Delete</button><button class="ghost" id="no">Keep</button></div>`;
     x.querySelector('#no').onclick=()=>x.remove();
-    x.querySelector('#yes').onclick=async()=>{await del('maps',id);maps=maps.filter(q=>q.id!==id);if(activeId===id)showMap(null);else{renderChips();renderMapList()}}}}
+    x.querySelector('#yes').onclick=async()=>{await del('maps',id);maps=maps.filter(q=>q.id!==id);if(lyr[id]){map.removeLayer(lyr[id]);delete lyr[id]}if(focusId===id)focusId=null;syncStack();applyStack();renderMapList()}}}
 
 /* ---------- Add map: import + shrink image ---------- */
 $('#addMapBtn').onclick=()=>$('#mapFile').click();
@@ -541,7 +624,7 @@ $('#calSave').onclick=async()=>{const fit=fitAffine(cal.pairs);if(!fit){toast('N
   const m=cal.m;m.points=cal.pairs;m.T=fit.T;m.rms=fit.rms;
   try{await put('maps',m)}catch(err){toast('Could not save. Phone storage may be full.');return}
   if(cal.isNew)maps.push(m);$('#cal').classList.remove('open');cal=null;
-  showMap(m.id);map.fitBounds(overlay.bounds());toast(`Saved. Fit about ±${Math.round(m.rms)} m`)};
+  if(lyr[m.id])lyr[m.id].setT(m.T);syncStack();soloMap(m.id);map.fitBounds(layerFor(m.id).bounds());toast(`Saved. Fit about ±${Math.round(m.rms)} m`)};
 
 /* ---------- GPS ---------- */
 let fix=null,follow=false,watchId=null;
@@ -588,7 +671,7 @@ function openPin(p){editing=p;photoBlob=p.photo||null;setPinType(p.type);
   $('#pName').value=p.name||'';$('#pDepth').value=p.depth??'';$('#pVdi').value=p.vdi||'';$('#pNotes').value=p.notes||'';
   const pv=$('#pPhotoPrev');pv.hidden=!p.photo;pv.src=photoUrl(p);$('#pDelete').hidden=!p.created;openSheet('#pinSheet')}
 $('#pinBtn').onclick=()=>{const ll=fix&&(Date.now()-fix.t<30000)?fix.ll:map.getCenter();
-  openPin({id:uid(),lat:ll.lat,lng:ll.lng,acc:fix&&(Date.now()-fix.t<30000)?fix.acc:null,type:'find',mapId:activeId})};
+  openPin({id:uid(),lat:ll.lat,lng:ll.lng,acc:fix&&(Date.now()-fix.t<30000)?fix.acc:null,type:'find',mapId:focusMapId()})};
 $('#pPhoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const r=await shrink(f,1600);photoBlob=r.blob;const pv=$('#pPhotoPrev');pv.src=URL.createObjectURL(r.blob);pv.hidden=false}catch(err){toast('Could not read that photo')}};
 $('#pSave').onclick=async()=>{const p=editing;Object.assign(p,{type:pinType,name:$('#pName').value.trim(),depth:$('#pDepth').value===''?null:+$('#pDepth').value,vdi:$('#pVdi').value.trim(),notes:$('#pNotes').value.trim(),photo:photoBlob,strat:$('#pStrat').value||null,signs:getSigns()});
   if(!p.created)p.created=Date.now();if(pinUrls[p.id]){URL.revokeObjectURL(pinUrls[p.id]);delete pinUrls[p.id]}
@@ -621,10 +704,10 @@ function guideHome(){$('#gTitle').textContent='Field guide';$('#gBack').hidden=t
   <h3>Ground rules in Ontario</h3><ul class="rules">${G.rules.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>`;
   $$('#gBody .sector').forEach(b=>b.onclick=()=>guideSector(b.dataset.s));$('#gBody').scrollTop=0;ls.set('gsec',null)}
 const toolAct={maps:()=>{renderMapList();renderAreas();renderEstimate();renderStorage();openSheet('#mapsSheet')},offline:()=>{renderMapList();renderAreas();renderEstimate();renderStorage();openSheet('#mapsSheet');setTimeout(()=>$('#areaName').scrollIntoView({block:'center'}),300)},
-  search:()=>$('#searchBtn').click(),land:()=>$('#landBtn').click(),lead:null};
-const toolLabel={maps:'Old maps',offline:'Offline',search:'Search',land:'Land',lead:'Mark lead'};
+  search:()=>$('#searchBtn').click(),land:()=>$('#landBtn').click(),lead:null,lidar:()=>{closeSheets();showLidar(true);if(map.getZoom()<15)map.setZoom(16);toast('LiDAR on. Use the slider to fade it over the satellite.')}};
+const toolLabel={lidar:'LiDAR',maps:'Old maps',offline:'Offline',search:'Search',land:'Land',lead:'Mark lead'};
 function newLead(strat){closeSheets();const ok=fix&&(Date.now()-fix.t<30000),ll=ok?fix.ll:map.getCenter();
-  openPin({id:uid(),lat:ll.lat,lng:ll.lng,acc:ok?fix.acc:null,type:'lead',mapId:activeId,strat})}
+  openPin({id:uid(),lat:ll.lat,lng:ll.lng,acc:ok?fix.acc:null,type:'lead',mapId:focusMapId(),strat})}
 function guideSector(id){const sec=G.sectors.find(x=>x.id===id);if(!sec)return guideHome();ls.set('gsec',id);
   $('#gTitle').textContent=sec.title;$('#gBack').hidden=false;
   const li=a=>a.map(x=>`<li>${esc(x)}</li>`).join('');
@@ -646,7 +729,7 @@ const todayStr=()=>new Date().toLocaleDateString('en-CA');
 const addDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString('en-CA')};
 const niceDate=s=>{if(!s)return'';const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString([], {month:'short',day:'numeric',year:y===new Date().getFullYear()?undefined:'numeric'})};
 let props=[],pOrig=null,pDraft=null,propFilter='all',curPropId,drawPts=null,drawLine=null;
-const landPane=map.createPane('land');landPane.style.zIndex=420;
+const landPane=map.createPane('land');landPane.style.zIndex=470;
 const landLayer=L.layerGroup().addTo(map),drawMarks=L.layerGroup().addTo(map);
 const effStatus=p=>p.status==='granted'&&p.expires&&p.expires<todayStr()?'expired':(p.status||'prospect');
 function inPoly(ll,pts){let ins=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const [yi,xi]=pts[i],[yj,xj]=pts[j];
@@ -765,34 +848,41 @@ const lon2x=(lon,z)=>Math.floor((lon+180)/360*2**z);
 const lat2y=(lat,z)=>{const r=lat*Math.PI/180;return Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z)};
 function tileRanges(b,maxZ){const out=[];for(let z=MIN_Z;z<=maxZ;z++){const n=2**z-1,x0=Math.max(0,lon2x(b.w,z)),x1=Math.min(n,lon2x(b.e,z)),y0=Math.max(0,lat2y(b.n,z)),y1=Math.min(n,lat2y(b.s,z));
   out.push({z,x0,x1,y0,y1,count:(x1-x0+1)*(y1-y0+1)})}return out}
-const tpls=layers=>layers==='both'?[SAT_URL,TOPO_URL]:[SAT_URL];
-function* tileUrls(a){for(const r of tileRanges(a.b,a.maxZ))for(let x=r.x0;x<=r.x1;x++)for(let y=r.y0;y<=r.y1;y++)for(const t of tpls(a.layers))yield L.Util.template(t,{x,y,z:r.z})}
+// each download source: how to build a tile address, its deepest zoom, and a size guess per tile
+const SRC={sat:{u:(x,y,z)=>L.Util.template(SAT_URL,{x,y,z}),mz:19,kb:22},topo:{u:(x,y,z)=>L.Util.template(TOPO_URL,{x,y,z}),mz:19,kb:14},
+  lidar:{u:wmsUrl,mz:LIDAR_MAXZ,kb:60},shade:{u:(x,y,z)=>L.Util.template(SHADE_URL,{x,y,z}),mz:SHADE_MAXZ,kb:15}};
+const tpls=layers=>({sat:['sat'],both:['sat','topo'],lidar:['sat','lidar','shade'],all:['sat','topo','lidar','shade']})[layers]||['sat'];
+function* tileUrls(a){for(const r of tileRanges(a.b,a.maxZ))for(let x=r.x0;x<=r.x1;x++)for(let y=r.y0;y<=r.y1;y++)for(const k of tpls(a.layers)){const sr=SRC[k];if(r.z<=sr.mz)yield sr.u(x,y,r.z)}}
+const countFor=(b,maxZ,layers)=>{const rs=tileRanges(b,maxZ);let n=0,kb=0;for(const k of tpls(layers)){const sr=SRC[k];for(const r of rs)if(r.z<=sr.mz){n+=r.count;kb+=r.count*sr.kb}}return{n,kb}};
 const baseCount=(b,maxZ)=>tileRanges(b,maxZ).reduce((s,r)=>s+r.count,0);
 const fmtBytes=n=>!n?'0 MB':n>=1073741824?(n/1073741824).toFixed(1)+' GB':n>=1048576?Math.round(n/1048576)+' MB':Math.max(1,Math.round(n/1024))+' KB';
 const viewB=()=>{const b=map.getBounds();return{n:b.getNorth(),s:b.getSouth(),e:b.getEast(),w:b.getWest()}};
 const sizeKm=b=>[L.latLng(b.n,b.w).distanceTo(L.latLng(b.n,b.e))/1000,L.latLng(b.n,b.w).distanceTo(L.latLng(b.s,b.w))/1000];
 const zName={16:'Township',17:'Farm',18:'Field',19:'Close-up'};
-function renderEstimate(){const b=viewB(),c=baseCount(b,dlZ),n=c*tpls(dlLayers).length,[w,h]=sizeKm(b);
+function renderEstimate(){const b=viewB(),{n,kb}=countFor(b,dlZ,dlLayers),[w,h]=sizeKm(b);
   $('#estArea').textContent=`On screen: ${w.toFixed(1)} × ${h.toFixed(1)} km · ${n.toLocaleString()} tiles`;
-  $('#estSize').textContent=n>MAX_TILES?'Too big: zoom in or pick less detail':'about '+fmtBytes(c*(EST_KB.sat+(dlLayers==='both'?EST_KB.topo:0))*1024);
+  $('#estSize').textContent=n>MAX_TILES?'Too big: zoom in or pick less detail':'about '+fmtBytes(kb*1024);
   const off=!!dl||n>MAX_TILES;$('#dlBtn').disabled=off;$('#dlBtn').style.opacity=off?.4:1}
 $$('#zSeg button').forEach(b=>b.onclick=()=>{dlZ=+b.dataset.z;$$('#zSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderEstimate()});
 $$('#lSeg button').forEach(b=>b.onclick=()=>{dlLayers=b.dataset.l;$$('#lSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderEstimate()});
 map.on('moveend',()=>{if($('#mapsSheet').classList.contains('open'))renderEstimate()});
 
-async function fetchTile(url){
+const noCors=new Set();
+async function fetchTile(url){const host=new URL(url).host;
+  if(noCors.has(host)){try{return{size:0,res:await fetch(url,{mode:'no-cors'})}}catch(e){return null}}
   for(let i=0;i<3;i++){
     try{const r=await fetch(url,{mode:'cors'});
       if(r.ok){const blob=await r.blob();return{size:blob.size,res:new Response(blob,{headers:{'Content-Type':r.headers.get('Content-Type')||'image/jpeg'}})}}
       if(r.status===404)return null}
     catch(e){if(!navigator.onLine)return null;
+      if(i===0){noCors.add(host);try{return{size:0,res:await fetch(url,{mode:'no-cors'})}}catch(e2){return null}}
       if(i===2){try{return{size:0,res:await fetch(url,{mode:'no-cors'})}}catch(e2){return null}}}
     await new Promise(r=>setTimeout(r,400*(i+1)))}
   return null}
 
 async function runDownload(a){
   if(!('caches' in window)||!navigator.serviceWorker){toast('Offline maps need the hosted (https) version of the app');return}
-  const cache=await caches.open(TILE_CACHE);const total=baseCount(a.b,a.maxZ)*tpls(a.layers).length;a.total=total;
+  const cache=await caches.open(TILE_CACHE);const total=countFor(a.b,a.maxZ,a.layers).n;a.total=total;
   dl={a,stop:false,fail:0,done:0,bytes:0,quota:false};$('#dlBox').hidden=false;$('#dlBtn').hidden=true;renderAreas();
   try{dlWake=await navigator.wakeLock.request('screen')}catch(e){dlWake=null}
   const it=tileUrls(a),t0=Date.now();
@@ -808,7 +898,7 @@ async function runDownload(a){
   toast(dl.quota?'Phone storage is full. Delete an area or pick less detail.':dl.stop?'Download paused. Tap Resume to finish.':a.complete?`“${a.name}” is ready offline`:`${dl.fail} tiles missed (weak signal?). Tap Resume to retry them.`);
   if(dlWake){dlWake.release().catch(()=>{});dlWake=null}
   dl=null;$('#dlBox').hidden=true;$('#dlBtn').hidden=false;renderAreas();renderEstimate();renderStorage()}
-$('#dlBtn').onclick=()=>{if(dl)return;const b=viewB();if(baseCount(b,dlZ)*tpls(dlLayers).length>MAX_TILES)return;
+$('#dlBtn').onclick=()=>{if(dl)return;const b=viewB();if(countFor(b,dlZ,dlLayers).n>MAX_TILES)return;
   const a={id:uid(),name:$('#areaName').value.trim()||`Area ${areas.length+1}`,b,maxZ:dlZ,layers:dlLayers,created:Date.now(),bytes:0,complete:false};
   areas.push(a);saveAreas();$('#areaName').value='';runDownload(a)};
 $('#dlCancel').onclick=()=>{if(dl)dl.stop=true};
@@ -816,7 +906,7 @@ $('#dlCancel').onclick=()=>{if(dl)dl.stop=true};
 function flashArea(a){const r=L.rectangle([[a.b.s,a.b.w],[a.b.n,a.b.e]],{color:'#ff5a36',weight:3,dashArray:'8 6',fill:false,interactive:false}).addTo(map);setTimeout(()=>r.remove(),5000)}
 function renderAreas(){const l=$('#areaList');
   l.innerHTML=areas.map(a=>{const [w,h]=sizeKm(a.b);const busy=dl&&dl.a.id===a.id;
-    return `<li data-id="${esc(a.id)}"><div class="t"><b>${esc(a.name)}</b><small>${zName[a.maxZ]||'z'+a.maxZ} detail · ${w.toFixed(1)} × ${h.toFixed(1)} km${a.layers==='both'?' · +topo':''} · ${fmtBytes(a.bytes||0)}${busy?' · downloading':a.complete?'':' · <span class="off">incomplete</span>'}</small></div>
+    return `<li data-id="${esc(a.id)}"><div class="t"><b>${esc(a.name)}</b><small>${zName[a.maxZ]||'z'+a.maxZ} detail · ${w.toFixed(1)} × ${h.toFixed(1)} km${({both:' · +topo',lidar:' · +LiDAR',all:' · +topo +LiDAR'})[a.layers]||''} · ${fmtBytes(a.bytes||0)}${busy?' · downloading':a.complete?'':' · <span class="off">incomplete</span>'}</small></div>
     <button class="ghost" data-a="show">Show</button>${!a.complete&&!dl?'<button class="ghost" data-a="res">Resume</button>':''}${dl?'':'<button class="ghost danger" data-a="del">Delete</button>'}</li>`}).join('');
   l.querySelectorAll('li[data-id]').forEach(li=>{const a=areas.find(x=>x.id===li.dataset.id);
     li.querySelector('[data-a=show]').onclick=()=>{closeSheets();map.fitBounds([[a.b.s,a.b.w],[a.b.n,a.b.e]]);flashArea(a)};
@@ -836,13 +926,13 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 function openSheet(s){closeSheets();$(s).classList.add('open')}
 function closeSheets(){$$('.sheet.open').forEach(s=>s.classList.remove('open'))}
 $$('[data-close]').forEach(b=>b.onclick=closeSheets);
-$('#mapsBtn').onclick=()=>{renderMapList();renderAreas();renderEstimate();renderStorage();openSheet('#mapsSheet')};
+$('#mapsBtn').onclick=()=>{renderStack();renderMapList();renderAreas();renderEstimate();renderStorage();openSheet('#mapsSheet')};
 $('#logBtn').onclick=()=>{renderLog();openSheet('#logSheet')};
 map.on('click',()=>$$('#mapsSheet.open,#logSheet.open,#landSheet.open,#guideSheet.open').forEach(s=>s.classList.remove('open')));
 
 /* ---------- Boot ---------- */
 (async()=>{try{maps=await all('maps');pins=await all('pins');props=await all('props');drawProps();updBadge();const n=dueList().length;if(n)setTimeout(()=>toast(`${n} landowner follow-up${n>1?'s':''} due. Tap Land.`),1200)}catch(e){toast('Storage unavailable: private browsing? Maps won\'t be saved.')}
-  if(activeId&&!maps.some(m=>m.id===activeId))activeId=null;showMap(activeId);drawPins()})();
+  syncStack();applyStack();drawPins();detectLidar()})();
 window.__og={fitAffine,map,cal:()=>[calImgMap,calLiveMap],inPoly,areaM2}; // test hook
 }
 </script>

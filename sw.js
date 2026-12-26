@@ -2,7 +2,7 @@
 const SHELL = 'og-shell-v3';
 const TILES = 'og-tiles-v1';
 const SHELL_FILES = ['./', 'index.html', 'guide.js', 'vendor/leaflet.js', 'vendor/leaflet.css', 'manifest.json', 'icon-180.png', 'icon-512.png'];
-const TILE_HOSTS = ['server.arcgisonline.com'];
+const TILE_HOSTS = ['server.arcgisonline.com', 'datacube.services.geo.ca'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => c.addAll(SHELL_FILES)).then(() => self.skipWaiting()));

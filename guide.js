@@ -103,11 +103,11 @@ strategies: [
 sectors: [
  { id:'forest', title:'Forest', line:'Old farms under today\'s woods', color:'#5f9e5a',
    intro:'Southern Ontario\'s woodlots are full of farms that were cleared, worked and abandoned. The houses are gone, but the trees, stones and ground still show where people lived.',
-   tools:[['Line up an 1870s atlas or 1930s topo to see which woods were fields','maps'],['Download the woodlot for offline use: signal is weak under trees','offline'],['Mark what you find and tick the Woods signs checklist on the pin','lead'],['Ask the owner: many woodlots belong to farmers who never go in','land']],
+   tools:[['Turn on LiDAR: it strips away the trees and shows cellar holes, foundations and old lanes','lidar'],['Line up an 1870s atlas or 1930s topo to see which woods were fields','maps'],['Download the woodlot for offline use: signal is weak under trees','offline'],['Mark what you find and tick the Woods signs checklist on the pin','lead'],['Ask the owner: many woodlots belong to farmers who never go in','land']],
    strats:['woods','home','roads'] },
  { id:'field', title:'Field', line:'Homesteads, schools, crossroads, fairs', color:'#c9a24a',
    intro:'Most classic Ontario detecting is here: the farmhouse, the school, the church and the crossroads hamlet on the 1870s atlas, many now plowed fields or pasture.',
-   tools:[['Flip through the years with the old map chips to find buildings that disappear','maps'],['Search the hamlet names on the atlas','search'],['Mark leads for every vanished building','lead'],['Work your permission pipeline for the best sites','land']],
+   tools:[['Flip through the years with the old map chips to find buildings that disappear','maps'],['Stack LiDAR under an old map: a bump that lines up with an 1870s house is a confirmed site','lidar'],['Search the hamlet names on the atlas','search'],['Mark leads for every vanished building','lead'],['Work your permission pipeline for the best sites','land']],
    strats:['home','fields','school','church','roads','crowds','town'] },
  { id:'beach', title:'Beach', line:'Great Lakes and inland beaches', color:'#e0b07a',
    intro:'Lake Huron, Georgian Bay, Lake Erie and Lake Ontario are all within reach of East Garafraxa. There\'s modern jewellery in the towel line and older finds after storms and at forgotten resorts.',
