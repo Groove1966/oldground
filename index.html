@@ -186,6 +186,17 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
 .lrow .ord button{width:40px;height:30px;border-radius:8px;background:rgba(255,255,255,.08);font-size:13px}
 .lrow .ord button:disabled{opacity:.25}
 .lbase{color:var(--dim);font-size:13px;padding:10px 0 0}
+.clist{list-style:none;margin:0;padding:0}
+.clist li button{display:flex;width:100%;align-items:center;gap:10px;text-align:left;min-height:52px;padding:8px 2px;border-bottom:1px solid var(--line)}
+.clist li .t{flex:1}.clist li b{display:block;font-size:15px}.clist li small{color:var(--dim);font-size:12.5px}
+.prog{font-size:12px;font-weight:700;color:var(--dim);white-space:nowrap}.prog.done{color:#3ccf6e}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
+.links a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;background:rgba(255,255,255,.08);color:var(--ink);text-decoration:none;font-weight:600;font-size:14px}
+.links a.v{background:rgba(58,160,255,.18);color:#9fd0ff}
+.links a::after{content:"↗";margin-left:6px;opacity:.6;font-size:12px}
+.cnote{font-size:14px;padding:10px 12px;border-radius:10px;background:rgba(255,194,51,.12);border-left:3px solid #ffc233;margin:10px 0}
+#gBody h3.sm{margin:18px 0 2px;padding-top:12px;font-size:15px}
+.cfilter{margin:4px 0 8px}
 @media (prefers-reduced-motion:reduce){.sheet{transition:none}}
 </style>
 </head>
@@ -229,6 +240,8 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
     <ul class="list" id="mapList"></ul>
     <label>Modern base map (always at the bottom)</label>
     <div class="seg" id="baseSeg"><button data-b="sat" aria-pressed="true">Satellite</button><button data-b="street" aria-pressed="false">Streets</button><button data-b="topo" aria-pressed="false">Topo</button></div>
+    <label>My 3-hour hunting zone outline</label>
+    <div class="seg" id="zoneSeg"><button data-v="1" aria-pressed="true">Show</button><button data-v="0" aria-pressed="false">Hide</button></div>
     <label>Town and road names on the map</label>
     <div class="seg" id="lblSeg"><button data-v="1" aria-pressed="false">Show</button><button data-v="0" aria-pressed="true">Hide</button></div>
     <p class="note">Tip: add an 1877 atlas plate, a 1930s topo and the 1954 air photo for the same area, then tap the year chips up top to flip through time.</p>
@@ -412,13 +425,14 @@ async function geosearch(q,m){
   const c=q.match(/^\s*(-?\d{1,3}(?:\.\d+)?)\s*[,\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
   if(c&&Math.abs(+c[1])<=90&&Math.abs(+c[2])<=180)return[{name:`${(+c[1]).toFixed(5)}, ${(+c[2]).toFixed(5)}`,sub:'Coordinates',lat:+c[1],lng:+c[2]}];
   const wait=1100-(Date.now()-lastQ);if(wait>0)await new Promise(r=>setTimeout(r,wait));lastQ=Date.now();
-  const b=m.getBounds().pad(3);
+  const b=(window.OG_GUIDE&&OG_GUIDE.zone)?L.latLngBounds(OG_GUIDE.zone):m.getBounds().pad(3);
   const u='https://nominatim.openstreetmap.org/search?'+new URLSearchParams({q,format:'jsonv2',limit:'8',countrycodes:'ca,us','accept-language':'en',
     viewbox:[b.getWest(),b.getNorth(),b.getEast(),b.getSouth()].map(v=>v.toFixed(4)).join(',')});
   const r=await fetch(u);if(!r.ok)throw new Error('search '+r.status);
-  return (await r.json()).map(x=>{const parts=String(x.display_name||'').split(', '),bb=x.boundingbox;
-    return{name:x.name||parts[0],sub:[x.addresstype||x.type,parts.slice(1,4).join(', ')].filter(Boolean).join(' · '),lat:+x.lat,lng:+x.lon,
-      bb:bb&&[[+bb[0],+bb[2]],[+bb[1],+bb[3]]]}})}
+  const rs=(await r.json()).map(x=>{const parts=String(x.display_name||'').split(', '),bb=x.boundingbox,lat=+x.lat,lng=+x.lon,inz=inZone(L.latLng(lat,lng));
+    return{name:x.name||parts[0],sub:[x.addresstype||x.type,parts.slice(1,4).join(', '),inz?'':'outside your zone'].filter(Boolean).join(' · '),lat,lng,inz,
+      bb:bb&&[[+bb[0],+bb[2]],[+bb[1],+bb[3]]]}});
+  return rs.filter(r=>r.inz).concat(rs.filter(r=>!r.inz))}
 function goTo(m,r){if(r.bb&&L.latLngBounds(r.bb).isValid()&&L.latLng(r.bb[0]).distanceTo(L.latLng(r.bb[1]))>50)m.fitBounds(r.bb,{maxZoom:16,animate:false});else m.setView([r.lat,r.lng],17,{animate:false});
   if(m===map){if(hitMark)hitMark.remove();hitMark=L.marker([r.lat,r.lng],{icon:L.divIcon({className:'',html:'<div class="hit"></div>',iconSize:[18,18],iconAnchor:[9,9]}),interactive:false}).addTo(map);setTimeout(()=>{if(hitMark){hitMark.remove();hitMark=null}},8000)}}
 function attachSearch(form,list,getMap,after){const input=form.querySelector('input');
@@ -701,8 +715,39 @@ const tagCount=ids=>pins.filter(p=>ids.includes(p.strat)).length;
 function guideHome(){$('#gTitle').textContent='Field guide';$('#gBack').hidden=true;
   $('#gBody').innerHTML=`<p class="gintro">Pick the kind of hunting you're doing. Each sector has its strategies, the research tools that fit it, and its rules.</p>
   <div class="sectors">${G.sectors.map(sec=>{const n=tagCount(sec.strats);return `<button class="sector" data-s="${esc(sec.id)}" style="background:${sec.color}">${n?`<span class="cnt">${n} pin${n>1?'s':''}</span>`:''}<svg viewBox="0 0 24 24">${SECT_ICON[sec.id]||''}</svg><b>${esc(sec.title)}</b><small>${esc(sec.line)}</small></button>`}).join('')}</div>
+  <h3>Research by county</h3><p class="gintro" style="margin-bottom:6px">Atlases, topos, air photos, fire plans and archives for every county in your 3-hour zone.</p>
+  <input class="cfilter" id="cFilter" type="text" placeholder="Filter counties or towns (e.g. Huron, Fergus)" aria-label="Filter counties">
+  <ul class="clist" id="cList"></ul>
   <h3>Ground rules in Ontario</h3><ul class="rules">${G.rules.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>`;
-  $$('#gBody .sector').forEach(b=>b.onclick=()=>guideSector(b.dataset.s));$('#gBody').scrollTop=0;ls.set('gsec',null)}
+  $$('#gBody .sector').forEach(b=>b.onclick=()=>guideSector(b.dataset.s));renderCList('');$('#cFilter').oninput=e=>renderCList(e.target.value);$('#gBody').scrollTop=0;ls.set('gsec',null)}
+const cDone=id=>ls.get('cty_'+id,[]);
+function renderCList(q){q=q.trim().toLowerCase();const cs=(G.counties||[]).filter(c=>!q||c.name.toLowerCase().includes(q)||c.towns.some(t=>t.toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name));
+  const tot=(G.research||[]).length;
+  $('#cList').innerHTML=cs.length?cs.map(c=>{const d=cDone(c.id).length;return `<li><button data-c="${esc(c.id)}"><div class="t"><b>${esc(c.name)}</b><small>${esc(c.seat)}${c.shore?' · '+esc(c.shore):''}</small></div><span class="prog${d===tot?' done':''}">${d?`${d}/${tot}`:''}</span></button></li>`}).join(''):'<li class="empty">No county or town matches that.</li>';
+  $$('#cList [data-c]').forEach(b=>b.onclick=()=>guideCounty(b.dataset.c))}
+const gq=q=>'https://www.google.com/search?q='+encodeURIComponent(q);
+const ln=(href,label,cls)=>`<a href="${esc(href)}" target="_blank" rel="noopener"${cls?` class="${cls}"`:''}>${esc(label)}</a>`;
+function guideCounty(id){const c=(G.counties||[]).find(x=>x.id===id);if(!c)return guideHome();ls.set('gsec','county:'+id);
+  $('#gTitle').textContent=c.name;$('#gBack').hidden=false;const done=cDone(id);
+  const atlasLinks=(c.atlas||[]).map(([l,u])=>ln(u,l,'v')).join('')+c.atlasQ.map(n=>ln(gq(`site:canadiana.ca atlas "county of ${n}"`),`Search Canadiana: ${n} County`)).join('');
+  $('#gBody').innerHTML=`<p class="gintro" style="margin-bottom:4px">County seat: ${esc(c.seat)}${c.shore?` · Shoreline: ${esc(c.shore)}`:''}</p>
+   ${c.old?`<div class="cnote">${esc(c.old)}</div>`:''}
+   <div class="row" style="margin:8px 0 2px"><button class="ghost" id="cMap">Show on map</button>${c.shore?'<button class="ghost" id="cBeach">Beach strategies</button>':''}</div>
+   <h3 class="sm">1870s–80s county atlas</h3><p class="note" style="margin:0">Landowner names, houses, schools, churches and mills on every lot. Blue links are confirmed scans.</p>
+   <div class="links">${atlasLinks}${ln(c.mcgill||'https://digital.library.mcgill.ca/countyatlas/','McGill landowner name index')}</div>
+   <h3 class="sm">Historical topo maps, 1906–1977</h3><p class="note" style="margin:0">Free and already lined up. Search "Historical Topographic Index" on Scholars GeoPortal.</p>
+   <div class="links">${ln('https://ocul.on.ca/topomaps/','OCUL topo project')}${ln('https://learn.scholarsportal.info/all-guides/geoportal/usinggeoportal/historical-topos/','How to find them')}</div>
+   <h3 class="sm">1954 air photos</h3><p class="note" style="margin:0">Farms, lanes and buildings before modern development. Check each file's licence.</p>
+   <div class="links">${ln('https://mdl.library.utoronto.ca/collections/geospatial-data/air-photos-southern-ontario','U of T 1954 air photos')}</div>
+   <h3 class="sm">Goad fire insurance plans (towns)</h3><p class="note" style="margin:0">Every building in town: hotels, liveries, stations, what each was built of.</p>
+   <div class="links">${c.towns.slice(0,6).map(t=>ln(gq(`Goad fire insurance plan ${t} Ontario`),t)).join('')}</div>
+   <h3 class="sm">Local history and archives</h3>
+   <div class="links">${ln(gq(`${c.name} County museum archives Ontario`),'County museum and archives')}${ln(gq(`${c.name} County Ontario ghost towns`),'Ghost towns')}${ln(gq(`${c.name} County Ontario township history`),'Township histories')}</div>
+   <h3 class="sm">Your research checklist</h3>
+   <div>${(G.research||[]).map(([k,l])=>`<label class="sign"><input type="checkbox" value="${esc(k)}"${done.includes(k)?' checked':''}><span>${esc(l)}</span></label>`).join('')}</div>`;
+  $$('#gBody .sign input').forEach(i=>i.onchange=()=>ls.set('cty_'+id,$$('#gBody .sign input:checked').map(x=>x.value)));
+  $('#cMap').onclick=()=>{closeSheets();map.setView(c.c,10)};const bb=$('#cBeach');if(bb)bb.onclick=()=>guideSector('beach');
+  $('#gBody').scrollTop=0}
 const toolAct={maps:()=>{renderMapList();renderAreas();renderEstimate();renderStorage();openSheet('#mapsSheet')},offline:()=>{renderMapList();renderAreas();renderEstimate();renderStorage();openSheet('#mapsSheet');setTimeout(()=>$('#areaName').scrollIntoView({block:'center'}),300)},
   search:()=>$('#searchBtn').click(),land:()=>$('#landBtn').click(),lead:null,lidar:()=>{closeSheets();showLidar(true);if(map.getZoom()<15)map.setZoom(16);toast('LiDAR on. Use the slider to fade it over the satellite.')}};
 const toolLabel={lidar:'LiDAR',maps:'Old maps',offline:'Offline',search:'Search',land:'Land',lead:'Mark lead'};
@@ -721,7 +766,7 @@ function guideSector(id){const sec=G.sectors.find(x=>x.id===id);if(!sec)return g
   $$('#gBody .tools button').forEach(b=>b.onclick=()=>{const a=b.dataset.a;if(a==='lead')newLead(sec.strats[0]);else toolAct[a]()});
   $$('#gBody [data-lead]').forEach(b=>b.onclick=()=>newLead(b.dataset.lead));$('#gBody').scrollTop=0}
 $('#gBack').onclick=guideHome;
-$('#guideBtn').onclick=()=>{const g=ls.get('gsec',null);g?guideSector(g):guideHome();openSheet('#guideSheet')};
+$('#guideBtn').onclick=()=>{const g=ls.get('gsec',null);if(g&&g.startsWith('county:'))guideCounty(g.slice(7));else if(g)guideSector(g);else guideHome();openSheet('#guideSheet')};
 
 /* ---------- Land permissions ---------- */
 const ST={prospect:{l:'Prospect',c:'#3aa0ff'},asked:{l:'Asked',c:'#ffc233'},granted:{l:'Granted',c:'#3ccf6e'},declined:{l:'Declined',c:'#ff6b5a'},expired:{l:'Expired',c:'#9a968e'}};
@@ -731,6 +776,11 @@ const niceDate=s=>{if(!s)return'';const [y,m,d]=s.split('-').map(Number);return 
 let props=[],pOrig=null,pDraft=null,propFilter='all',curPropId,drawPts=null,drawLine=null;
 const landPane=map.createPane('land');landPane.style.zIndex=470;
 const landLayer=L.layerGroup().addTo(map),drawMarks=L.layerGroup().addTo(map);
+const ZONE=G.zone&&G.zone.length>2?G.zone:null;
+const zoneLine=ZONE?L.polygon(ZONE,{pane:'land',color:'#ffffff',weight:2,opacity:.55,dashArray:'3 9',fill:false,interactive:false}):null;
+const inZone=ll=>!ZONE||inPoly(ll,ZONE);
+function setZone(on){if(zoneLine)on?zoneLine.addTo(map):zoneLine.remove();ls.set('zone',on);$$('#zoneSeg button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.v==='1')===on))}
+setZone(ls.get('zone',true));$$('#zoneSeg button').forEach(b=>b.onclick=()=>setZone(b.dataset.v==='1'));
 const effStatus=p=>p.status==='granted'&&p.expires&&p.expires<todayStr()?'expired':(p.status||'prospect');
 function inPoly(ll,pts){let ins=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const [yi,xi]=pts[i],[yj,xj]=pts[j];
   if(((yi>ll.lat)!==(yj>ll.lat))&&(ll.lng<(xj-xi)*(ll.lat-yi)/(yj-yi)+xi))ins=!ins}return ins}
