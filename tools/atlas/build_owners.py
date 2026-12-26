@@ -5,7 +5,7 @@ R={'I':1,'V':5,'X':10,'L':50,'C':100}
 def roman(s):
   s=s.strip().upper()
   if s.isdigit():return int(s)
-  if not re.fullmatch('[IVXLC]+',s):return s     # gore letters etc
+  if not re.fullmatch('[IVXLC]+',s) or s in ('C','L'):return s     # lettered concessions (A-F) and gores
   v=0
   for a,b in zip(s,s[1:]+' '):v+=-R[a] if b!=' ' and R[a]<R.get(b,0) else R[a]
   return v
