@@ -1,7 +1,7 @@
 // OldGround service worker: keeps the app and downloaded map tiles available with no signal.
-const SHELL = 'og-shell-v2';
+const SHELL = 'og-shell-v3';
 const TILES = 'og-tiles-v1';
-const SHELL_FILES = ['./', 'index.html', 'vendor/leaflet.js', 'vendor/leaflet.css', 'manifest.json', 'icon-180.png', 'icon-512.png'];
+const SHELL_FILES = ['./', 'index.html', 'guide.js', 'vendor/leaflet.js', 'vendor/leaflet.css', 'manifest.json', 'icon-180.png', 'icon-512.png'];
 const TILE_HOSTS = ['server.arcgisonline.com'];
 
 self.addEventListener('install', e => {
@@ -37,6 +37,14 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // Other app files: cached copy first.
-  e.respondWith(caches.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req)));
+  // Other app files: answer from the cache right away, and refresh the cached copy in the background
+  // so updates show up on the next launch.
+  e.respondWith(caches.match(req, { ignoreSearch: true }).then(hit => {
+    const fresh = fetch(req).then(r => {
+      if (r.ok) { const copy = r.clone(); caches.open(SHELL).then(c => c.put(req, copy)); }
+      return r;
+    });
+    if (hit) { e.waitUntil(fresh.catch(() => {})); return hit; }
+    return fresh;
+  }));
 });
