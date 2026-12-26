@@ -545,9 +545,10 @@ let maps=[];const urls={};
 const opEl=$('#op');
 const urlFor=m=>urls[m.id]||(urls[m.id]=URL.createObjectURL(m.blob));
 const LIDAR_WMS='https://datacube.services.geo.ca/ows/elevation';
-const SHADE_URL='https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}';
+// our own terrain shade: NRCan's 30 m national elevation model (MRDEM, OGL-Canada), relief ×3, served from our map server
+const SHADE_URL=`${MAPS_HOST}/shade-on/{z}/{x}/{y}.webp`;
 let lidarCfg=ls.get('lidarCfg',{layer:'dtm-hillshade',crs:'EPSG:3857'});
-const HALF=20037508.342789244,LIDAR_MAXZ=17,SHADE_MAXZ=16;
+const HALF=20037508.342789244,LIDAR_MAXZ=17,SHADE_MAXZ=13;
 function wmsUrl(x,y,z){const sz=2*HALF/2**z,x0=-HALF+x*sz,y1=HALF-y*sz;let bb;
   if(lidarCfg.crs==='EPSG:4326'){const nw=L.CRS.EPSG3857.unproject(L.point(x0,y1)),se=L.CRS.EPSG3857.unproject(L.point(x0+sz,y1-sz));bb=[se.lat,nw.lng,nw.lat,se.lng].map(v=>v.toFixed(7))}
   else bb=[x0,y1-sz,x0+sz,y1].map(v=>v.toFixed(2));
@@ -557,8 +558,8 @@ const OVL={
   lidar:{name:'LiDAR bare earth',chip:'LiDAR',sub:'Natural Resources Canada, about 1 m detail where flown. Blank = not flown yet. Straight lines, squares and hollows are lanes, foundations and cellar holes.',
     make:()=>new FallbackTiles('',{urlFn:wmsUrl,maxNativeZoom:LIDAR_MAXZ,maxZoom:21,attribution:'LiDAR © NRCan (OGL-Canada)'})
       .on('tileload',()=>lidarOk++).on('tileerror',()=>{lidarErr++;if(!lidarWarned&&lidarErr>6&&!lidarOk){lidarWarned=true;toast(navigator.onLine?'The LiDAR service isn\'t answering right now. Try again later.':'No signal: LiDAR shows only in downloaded areas.')}})},
-  shade:{name:'Terrain shade',chip:'Shade',sub:'Esri World Hillshade. Covers everywhere but much coarser than LiDAR. Good for hills, valleys and old river terraces.',
-    make:()=>new FallbackTiles(SHADE_URL,{maxNativeZoom:SHADE_MAXZ,maxZoom:21,attribution:'Hillshade © Esri'})}
+  shade:{name:'Terrain shade',chip:'Shade',sub:'Our own shading from the national 30 m elevation model, relief exaggerated 3×. Covers all of southern Ontario, coarser than LiDAR. Good for hills, valleys, old river terraces and lake shorelines.',
+    make:()=>new FallbackTiles(SHADE_URL,{maxNativeZoom:SHADE_MAXZ,maxZoom:21,attribution:'Terrain: NRCan MRDEM (OGL-Canada)'})}
 };
 /* ---------- 1877 landowners: McGill county-atlas names joined to Ontario's lot fabric ---------- */
 const OWN_FILES=[{id:'garafraxa',b:[43.66,-80.52,43.92,-80.09]}];const ownData={};
@@ -1105,7 +1106,7 @@ function tileRanges(b,maxZ){const out=[];for(let z=MIN_Z;z<=maxZ;z++){const n=2*
   out.push({z,x0,x1,y0,y1,count:(x1-x0+1)*(y1-y0+1)})}return out}
 // each download source: how to build a tile address, its deepest zoom, and a size guess per tile
 const SRC={street:{u:(x,y,z)=>L.Util.template(BASE_URL,{x,y,z}),mz:15,kb:2},sat:{u:(x,y,z)=>L.Util.template(SAT_URL,{x,y,z}),mz:19,kb:22},topo:{u:(x,y,z)=>L.Util.template(TOPO_URL,{x,y,z}),mz:19,kb:14},
-  lidar:{u:wmsUrl,mz:LIDAR_MAXZ,kb:60},shade:{u:(x,y,z)=>L.Util.template(SHADE_URL,{x,y,z}),mz:SHADE_MAXZ,kb:15}};
+  lidar:{u:wmsUrl,mz:LIDAR_MAXZ,kb:60},shade:{u:(x,y,z)=>L.Util.template(SHADE_URL,{x,y,z}),mz:SHADE_MAXZ,kb:3}};
 // our street map is tiny, so every download includes it
 const tpls=layers=>['street',...(({sat:['sat'],both:['sat','topo'],lidar:['sat','lidar','shade'],all:['sat','topo','lidar','shade']})[layers]||['sat'])];
 // added library topos that overlap an area: their tiles, clipped to the map sheet, up to z16

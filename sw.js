@@ -1,5 +1,5 @@
 // OldGround service worker: keeps the app and downloaded map tiles available with no signal.
-const SHELL = 'og-shell-v10';
+const SHELL = 'og-shell-v11';
 const TILES = 'og-tiles-v1';
 const SHELL_FILES = ['./', 'index.html', 'guide.js', 'topos.json', 'atlas/garafraxa.json', 'vendor/leaflet.js', 'vendor/protomaps-leaflet.js', 'vendor/leaflet.css', 'manifest.json', 'icon-180.png', 'icon-512.png'];
 const TILE_HOSTS = ['server.arcgisonline.com', 'datacube.services.geo.ca', 'maps.oldground.workers.dev'];
