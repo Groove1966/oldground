@@ -266,7 +266,7 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
     <input id="mapFile" type="file" accept="image/*" hidden>
     <ul class="list" id="mapList"></ul>
     <label>Modern base map (always at the bottom)</label>
-    <div class="seg" id="baseSeg"><button data-b="sat" aria-pressed="true">Satellite</button><button data-b="street" aria-pressed="false">Streets</button><button data-b="topo" aria-pressed="false">Topo</button></div>
+    <div class="seg" id="baseSeg"><button data-b="sat" aria-pressed="true">Satellite</button><button data-b="street" aria-pressed="false">Map</button><button data-b="topo" aria-pressed="false">Topo</button></div>
     <label>My 3-hour hunting zone outline</label>
     <div class="seg" id="zoneSeg"><button data-v="1" aria-pressed="true">Show</button><button data-v="0" aria-pressed="false">Hide</button></div>
     <label>Town and road names on the map</label>
@@ -406,6 +406,7 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="vendor/leaflet.js"></script>
+<script src="vendor/protomaps-leaflet.js"></script>
 <script src="guide.js"></script>
 <script>
 {
@@ -442,16 +443,19 @@ const FallbackTiles=L.TileLayer.extend({
     load();return tile}
 });
 const SAT_URL='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const MAPS_HOST='https://maps.oldground.workers.dev';
+const BASE_URL=`${MAPS_HOST}/base/{z}/{x}/{y}.mvt`;
 const TOPO_URL='https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}';
 const bases={
   sat:new FallbackTiles(SAT_URL,{maxNativeZoom:19,maxZoom:21,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}),
-  street:L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxNativeZoom:19,maxZoom:21,attribution:'© OpenStreetMap contributors'}),
+  // our own street map: OpenStreetMap data (ODbL) for southern Ontario, served from our map server, drawn on the phone
+  street:protomapsL.leafletLayer({url:BASE_URL,flavor:'light',lang:'en',maxDataZoom:15,maxZoom:21,attribution:'Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · <a href="https://protomaps.com" target="_blank" rel="noopener">Protomaps</a>'}),
   topo:new FallbackTiles(TOPO_URL,{maxNativeZoom:19,maxZoom:21,attribution:'Tiles © Esri'})
 };
 let baseKey=ls.get('base','sat');if(!bases[baseKey])baseKey='sat';
 bases[baseKey].addTo(map);
 function setBase(k){if(!bases[k])return;map.removeLayer(bases[baseKey]);baseKey=k;bases[k].addTo(map);bases[k].bringToBack();ls.set('base',k);
-  $('#baseBtn').textContent={sat:'SAT',street:'ROAD',topo:'TOPO'}[k];$$('#baseSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.b===k))}
+  $('#baseBtn').textContent={sat:'SAT',street:'MAP',topo:'TOPO'}[k];$$('#baseSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.b===k))}
 setBase(baseKey);
 $('#baseBtn').onclick=()=>{const ks=Object.keys(bases);setBase(ks[(ks.indexOf(baseKey)+1)%ks.length])};
 $$('#baseSeg button').forEach(b=>b.onclick=()=>setBase(b.dataset.b));
@@ -591,7 +595,6 @@ async function detectLidar(){try{const r=await fetch(LIDAR_WMS+'?service=WMS&req
   if(cfg.layer!==lidarCfg.layer||cfg.crs!==lidarCfg.crs){lidarCfg=cfg;ls.set('lidarCfg',cfg);if(lyr.lidar)lyr.lidar.redraw()}}catch(e){}}
 let stack=ls.get('stack',[]),focusId=ls.get('focus',null);const lyr={};
 /* ---------- Library topos: OCUL historical topo maps, pre-lined-up, served from our Cloudflare map server ---------- */
-const MAPS_HOST='https://maps.oldground.workers.dev';
 let topos=ls.get('topos',[]),topoCat=null;   // topos = maps the user added: {id,t,y,sc,b:[s,w,n,e]}
 const isTopo=id=>String(id).startsWith('T:');
 const topoOf=id=>topos.find(t=>'T:'+t.id===id);
@@ -1101,9 +1104,10 @@ const lat2y=(lat,z)=>{const r=lat*Math.PI/180;return Math.floor((1-Math.log(Math
 function tileRanges(b,maxZ){const out=[];for(let z=MIN_Z;z<=maxZ;z++){const n=2**z-1,x0=Math.max(0,lon2x(b.w,z)),x1=Math.min(n,lon2x(b.e,z)),y0=Math.max(0,lat2y(b.n,z)),y1=Math.min(n,lat2y(b.s,z));
   out.push({z,x0,x1,y0,y1,count:(x1-x0+1)*(y1-y0+1)})}return out}
 // each download source: how to build a tile address, its deepest zoom, and a size guess per tile
-const SRC={sat:{u:(x,y,z)=>L.Util.template(SAT_URL,{x,y,z}),mz:19,kb:22},topo:{u:(x,y,z)=>L.Util.template(TOPO_URL,{x,y,z}),mz:19,kb:14},
+const SRC={street:{u:(x,y,z)=>L.Util.template(BASE_URL,{x,y,z}),mz:15,kb:2},sat:{u:(x,y,z)=>L.Util.template(SAT_URL,{x,y,z}),mz:19,kb:22},topo:{u:(x,y,z)=>L.Util.template(TOPO_URL,{x,y,z}),mz:19,kb:14},
   lidar:{u:wmsUrl,mz:LIDAR_MAXZ,kb:60},shade:{u:(x,y,z)=>L.Util.template(SHADE_URL,{x,y,z}),mz:SHADE_MAXZ,kb:15}};
-const tpls=layers=>({sat:['sat'],both:['sat','topo'],lidar:['sat','lidar','shade'],all:['sat','topo','lidar','shade']})[layers]||['sat'];
+// our street map is tiny, so every download includes it
+const tpls=layers=>['street',...(({sat:['sat'],both:['sat','topo'],lidar:['sat','lidar','shade'],all:['sat','topo','lidar','shade']})[layers]||['sat'])];
 // added library topos that overlap an area: their tiles, clipped to the map sheet, up to z16
 function topoParts(b,maxZ){return topos.map(t=>{const s=Math.max(b.s,t.b[0]),w=Math.max(b.w,t.b[1]),n=Math.min(b.n,t.b[2]),e=Math.min(b.e,t.b[3]);
   return s<n&&w<e?{t,rs:tileRanges({s,w,n,e},Math.min(16,maxZ))}:null}).filter(Boolean)}
