@@ -242,10 +242,13 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
 <section id="mapsSheet" class="sheet" aria-label="Historical maps">
   <header><h2>Layers and maps</h2><button class="x" data-close>Done</button></header>
   <div class="body">
-    <h3 style="margin-top:0;border:0;padding:0">Layer stack</h3>
+    <h3 style="margin-top:0;border:0;padding:0">Ready-made maps for this spot</h3>
+    <p class="note" style="margin-top:0">Ontario topographic maps from 1906 to the 1970s, already lined up. Move the map to where you'll hunt and this list updates.</p>
+    <ul class="list" id="topoList"></ul>
+    <h3>Layer stack</h3>
     <p class="note" style="margin-top:0">Top of the list draws on top. Tap a name to put it on the Now/Then slider.</p>
     <ul class="list" id="stackList"></ul>
-    <h3>Old maps</h3>
+    <h3>Your own old maps</h3>
     <div class="row"><button class="primary" id="addMapBtn">+ Add a map from Photos or Files</button></div>
     <input id="mapFile" type="file" accept="image/*" hidden>
     <ul class="list" id="mapList"></ul>
@@ -258,7 +261,7 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
     <p class="note">Tip: add an 1877 atlas plate, a 1930s topo and the 1954 air photo for the same area, then tap the year chips up top to flip through time.</p>
 
     <h3>Offline areas</h3>
-    <p class="note" id="offIntro">Frame the area you'll hunt on screen, then download its satellite and topo tiles here so the map works with no signal. Your old maps are already stored on the phone.</p>
+    <p class="note" id="offIntro">Frame the area you'll hunt on screen, then download its satellite and topo tiles here so the map works with no signal. Ready-made topo maps you've added come along automatically; your own old maps are already stored on the phone.</p>
     <label for="areaName">Name this area</label><input id="areaName" type="text" placeholder="Smith farm, Belwood fairgrounds…">
     <label>Sharpest detail to save</label>
     <div class="seg" id="zSeg"><button data-z="16" aria-pressed="false">Township</button><button data-z="17" aria-pressed="true">Farm</button><button data-z="18" aria-pressed="false">Field</button><button data-z="19" aria-pressed="false">Close-up</button></div>
@@ -548,16 +551,25 @@ async function detectLidar(){try{const r=await fetch(LIDAR_WMS+'?service=WMS&req
   const cfg={layer:pick,crs:crs.has('EPSG:3857')?'EPSG:3857':crs.has('EPSG:4326')?'EPSG:4326':'EPSG:3857'};
   if(cfg.layer!==lidarCfg.layer||cfg.crs!==lidarCfg.crs){lidarCfg=cfg;ls.set('lidarCfg',cfg);if(lyr.lidar)lyr.lidar.redraw()}}catch(e){}}
 let stack=ls.get('stack',[]),focusId=ls.get('focus',null);const lyr={};
+/* ---------- Library topos: OCUL historical topo maps, pre-lined-up, served from our Cloudflare map server ---------- */
+const MAPS_HOST='https://maps.oldground.workers.dev';
+let topos=ls.get('topos',[]),topoCat=null;   // topos = maps the user added: {id,t,y,sc,b:[s,w,n,e]}
+const isTopo=id=>String(id).startsWith('T:');
+const topoOf=id=>topos.find(t=>'T:'+t.id===id);
+const topoBounds=t=>L.latLngBounds([t.b[0]-.004,t.b[1]-.006],[t.b[2]+.004,t.b[3]+.006]);
+const topoUrl=id=>`${MAPS_HOST}/${id}/{z}/{x}/{y}.webp`;
+async function loadTopoCat(){if(topoCat)return topoCat;try{const r=await fetch('topos.json');topoCat=(await r.json()).maps}catch(e){topoCat=null}return topoCat}
 const isMapId=id=>!!id&&!OVL[id];
 const ent=id=>stack.find(e=>e.id===id);
-const nameOf=id=>OVL[id]?OVL[id].name:((maps.find(m=>m.id===id)||{}).name||'Old map');
-const chipOf=id=>OVL[id]?OVL[id].chip:(()=>{const m=maps.find(x=>x.id===id)||{};return String(m.year||m.name||'Map')})();
+const nameOf=id=>OVL[id]?OVL[id].name:isTopo(id)?(()=>{const t=topoOf(id)||{};return `${t.t} ${t.y} topo`})():((maps.find(m=>m.id===id)||{}).name||'Old map');
+const chipOf=id=>OVL[id]?OVL[id].chip:isTopo(id)?String((topoOf(id)||{}).y||'Topo'):(()=>{const m=maps.find(x=>x.id===id)||{};return String(m.year||m.name||'Map')})();
 function paneFor(id){const n='stk'+String(id).replace(/[^a-z0-9]/gi,'');if(!map.getPane(n)){const el=map.createPane(n);el.style.pointerEvents='none'}return n}
 function layerFor(id){if(lyr[id])return lyr[id];let l;
-  if(OVL[id])l=OVL[id].make();else{const m=maps.find(x=>x.id===id);if(!m||!m.T)return null;l=new AffineOverlay(urlFor(m),m.w,m.h,m.T,1)}
+  if(OVL[id])l=OVL[id].make();else if(isTopo(id)){const t=topoOf(id);if(!t)return null;
+    l=new FallbackTiles(topoUrl(t.id),{bounds:topoBounds(t),minZoom:9,minNativeZoom:10,maxNativeZoom:16,maxZoom:21,attribution:'Topo maps: OCUL / Natural Resources Canada (public domain)'})}else{const m=maps.find(x=>x.id===id);if(!m||!m.T)return null;l=new AffineOverlay(urlFor(m),m.w,m.h,m.T,1)}
   L.setOptions(l,{pane:paneFor(id)});return lyr[id]=l}
 function syncStack(){ // make sure every map and overlay has a stack entry; drop deleted maps
-  const ids=new Set(maps.filter(m=>m.T).map(m=>m.id));
+  const ids=new Set([...maps.filter(m=>m.T).map(m=>m.id),...topos.map(t=>'T:'+t.id)]);
   stack=stack.filter(e=>OVL[e.id]||ids.has(e.id));
   ['shade','lidar'].forEach((id,i)=>{if(!ent(id))stack.splice(i,0,{id,vis:false,op:70})});
   ids.forEach(id=>{if(!ent(id))stack.push({id,vis:false,op:70})});
@@ -578,19 +590,19 @@ function soloMap(id){stack.forEach(e=>{if(isMapId(e.id))e.vis=e.id===id});setFoc
 function hideLayer(id){const e=ent(id);if(!e)return;e.vis=false;if(focusId===id)focusId=topVisible();applyStack()}
 function showLidar(on){on?setFocus('lidar'):hideLayer('lidar')}
 const focusMapId=()=>isMapId(focusId)?focusId:null;
-function renderChips(){const c=$('#chips');const ms=[...maps].filter(m=>m.T).sort((a,b)=>(a.year||9999)-(b.year||9999));
+function renderChips(){const c=$('#chips');const ms=[...maps.filter(m=>m.T),...topos.map(t=>({id:'T:'+t.id,year:t.y,name:t.t}))].sort((a,b)=>(a.year||9999)-(b.year||9999));
   const chip=(id,label)=>{const e=ent(id),on=!!(e&&e.vis);return `<button class="chip${on&&focusId===id?' focus':''}" data-id="${esc(id)}" aria-pressed="${on}">${esc(label)}</button>`};
   c.innerHTML=ms.map(m=>chip(m.id,m.year||m.name)).join('')+chip('lidar','LiDAR')
-    +`<button class="chip" data-id="" aria-pressed="${!stack.some(e=>e.vis)}">Today</button>`+(maps.length?'':`<button class="chip add" id="chipAdd">+ Old map</button>`);
+    +`<button class="chip" data-id="" aria-pressed="${!stack.some(e=>e.vis)}">Today</button>`+(maps.length||topos.length?'':`<button class="chip add" id="chipAdd">+ Old map</button>`);
   c.querySelectorAll('.chip[data-id]').forEach(b=>b.onclick=()=>{const id=b.dataset.id,e=ent(id);
     if(!id){stack.forEach(x=>x.vis=false);focusId=null;applyStack();return}
     if(id==='lidar'){showLidar(!(e&&e.vis&&focusId==='lidar'));return}
     if(e&&e.vis&&focusId===id)hideLayer(id);else soloMap(id)});
-  const a=$('#chipAdd');if(a)a.onclick=()=>$('#mapFile').click()}
+  const a=$('#chipAdd');if(a)a.onclick=()=>$('#mapsBtn').click()}
 const EYE='<svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 function renderStack(){const l=$('#stackList');const rows=[...stack].reverse();
   l.innerHTML=rows.map((e,ri)=>{const i=stack.length-1-ri,m=maps.find(x=>x.id===e.id);
-    const sub=OVL[e.id]?OVL[e.id].sub:`${m&&m.year?m.year+' · ':''}fit ±${Math.round((m&&m.rms)||0)} m`;
+    const sub=OVL[e.id]?OVL[e.id].sub:isTopo(e.id)?(()=>{const t=topoOf(e.id)||{};return `Ontario topo ${t.y} · 1:${(t.sc||0).toLocaleString()} · lined up for you`})():`${m&&m.year?m.year+' · ':''}fit ±${Math.round((m&&m.rms)||0)} m`;
     return `<li class="lrow${focusId===e.id?' focus':''}" data-id="${esc(e.id)}"><button class="eye" aria-pressed="${e.vis}" aria-label="Show or hide ${esc(nameOf(e.id))}">${EYE}</button>
       <div class="t"><b>${esc(nameOf(e.id))}</b><small>${esc(sub)}</small><input type="range" min="0" max="100" value="${e.op}" aria-label="${esc(nameOf(e.id))} opacity"></div>
       <div class="ord"><button data-mv="1" ${i===stack.length-1?'disabled':''} aria-label="Move up">▲</button><button data-mv="-1" ${i===0?'disabled':''} aria-label="Move down">▼</button></div></li>`}).join('')
@@ -627,7 +639,21 @@ map.on('move zoomend viewreset resize',()=>swOn&&swClip());window.addEventListen
   ['.hit','.knob'].forEach(sel=>{const el=swEl.querySelector(sel);el.addEventListener('pointerdown',start);el.addEventListener('pointermove',mv);
     el.addEventListener('pointerup',()=>drag=false);el.addEventListener('pointercancel',()=>drag=false)});
   swEl.querySelector('.knob').addEventListener('keydown',ev=>{const d={ArrowLeft:-.05,ArrowRight:.05}[ev.key];if(d){swX=Math.min(.98,Math.max(.02,swX+d));swDraw();ev.preventDefault()}})})();
-function renderMapList(){const l=$('#mapList');
+async function renderTopoList(){const l=$('#topoList');if(!l)return;const cat=await loadTopoCat();
+  if(!cat){l.innerHTML='<li class="empty"><div>The map list needs a connection the first time. Try again on Wi-Fi.</div></li>';return}
+  const c=map.getCenter(),here=cat.filter(m=>c.lat>=m.b[0]&&c.lat<=m.b[2]&&c.lng>=m.b[1]&&c.lng<=m.b[3]);
+  const ready=here.filter(m=>m.r).sort((a,b)=>a.y-b.y),later=here.length-ready.length,added=new Set(topos.map(t=>t.id));
+  l.innerHTML=(ready.length?ready.map(m=>`<li data-tid="${esc(m.id)}"><div class="t"><b>${esc(m.t)} ${m.y}</b><small>Topo map · 1:${m.sc.toLocaleString()} · already lined up</small></div>
+      ${added.has(m.id)?`<button class="ghost" data-a="show">Show</button><button class="ghost danger" data-a="rm" aria-label="Remove ${esc(m.t)} ${m.y}">Remove</button>`:`<button class="primary" data-a="add">Add</button>`}</li>`).join('')
+    :`<li class="empty"><div><b>${here.length?'Maps for this spot are still being prepared.':'No library maps here.'}</b> ${here.length?'Check back soon.':'Move the map inside your hunting zone.'}</div></li>`)
+    +(later&&ready.length?`<li class="lbase">${later} more map${later>1?'s':''} of this spot still being prepared</li>`:'');
+  l.querySelectorAll('li[data-tid]').forEach(li=>{const m=cat.find(x=>x.id===li.dataset.tid),id='T:'+m.id;
+    const show=()=>{soloMap(id);map.fitBounds(topoBounds(m),{maxZoom:13});closeSheets()};
+    li.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const a=b.dataset.a;
+      if(a==='add'){if(!topoOf(id)){topos.push({id:m.id,t:m.t,y:m.y,sc:m.sc,b:m.b});ls.set('topos',topos)}syncStack();show();toast(`${m.t} ${m.y} added. Tip: save this area under Offline areas before you head out.`)}
+      else if(a==='show')show();
+      else{topos=topos.filter(t=>t.id!==m.id);ls.set('topos',topos);if(lyr[id]){map.removeLayer(lyr[id]);delete lyr[id]}if(focusId===id)focusId=null;syncStack();applyStack();renderTopoList()}})})}
+function renderMapList(){renderTopoList();const l=$('#mapList');
   l.innerHTML=maps.length?[...maps].sort((a,b)=>(a.year||9999)-(b.year||9999)).map(m=>`<li data-id="${esc(m.id)}"><img class="thumb" src="${urlFor(m)}" alt=""><div class="t"><b>${esc(m.name)}</b><small>${esc(m.year||'Year unknown')} · ${m.points.length} points${m.rms!=null?` · ±${Math.round(m.rms)} m`:''}</small></div>
     <button class="ghost" data-a="show">${ent(m.id)&&ent(m.id).vis?'Showing':'Show'}</button><button class="ghost" data-a="more" aria-label="More">•••</button></li>`).join('')
     :`<li class="empty"><div><b>No old maps yet.</b><ol><li>Save a scan to your iPhone (a county atlas plate from Canadiana, an OCUL topo, a 1954 air photo).</li><li>Tap Add a map and pick it.</li><li>Line up 3 to 6 matching spots. That's it.</li></ol></div></li>`;
@@ -1022,8 +1048,13 @@ function tileRanges(b,maxZ){const out=[];for(let z=MIN_Z;z<=maxZ;z++){const n=2*
 const SRC={sat:{u:(x,y,z)=>L.Util.template(SAT_URL,{x,y,z}),mz:19,kb:22},topo:{u:(x,y,z)=>L.Util.template(TOPO_URL,{x,y,z}),mz:19,kb:14},
   lidar:{u:wmsUrl,mz:LIDAR_MAXZ,kb:60},shade:{u:(x,y,z)=>L.Util.template(SHADE_URL,{x,y,z}),mz:SHADE_MAXZ,kb:15}};
 const tpls=layers=>({sat:['sat'],both:['sat','topo'],lidar:['sat','lidar','shade'],all:['sat','topo','lidar','shade']})[layers]||['sat'];
-function* tileUrls(a){for(const r of tileRanges(a.b,a.maxZ))for(let x=r.x0;x<=r.x1;x++)for(let y=r.y0;y<=r.y1;y++)for(const k of tpls(a.layers)){const sr=SRC[k];if(r.z<=sr.mz)yield sr.u(x,y,r.z)}}
-const countFor=(b,maxZ,layers)=>{const rs=tileRanges(b,maxZ);let n=0,kb=0;for(const k of tpls(layers)){const sr=SRC[k];for(const r of rs)if(r.z<=sr.mz){n+=r.count;kb+=r.count*sr.kb}}return{n,kb}};
+// added library topos that overlap an area: their tiles, clipped to the map sheet, up to z16
+function topoParts(b,maxZ){return topos.map(t=>{const s=Math.max(b.s,t.b[0]),w=Math.max(b.w,t.b[1]),n=Math.min(b.n,t.b[2]),e=Math.min(b.e,t.b[3]);
+  return s<n&&w<e?{t,rs:tileRanges({s,w,n,e},Math.min(16,maxZ))}:null}).filter(Boolean)}
+function* tileUrls(a){for(const r of tileRanges(a.b,a.maxZ))for(let x=r.x0;x<=r.x1;x++)for(let y=r.y0;y<=r.y1;y++)for(const k of tpls(a.layers)){const sr=SRC[k];if(r.z<=sr.mz)yield sr.u(x,y,r.z)}
+  for(const p of topoParts(a.b,a.maxZ))for(const r of p.rs)for(let x=r.x0;x<=r.x1;x++)for(let y=r.y0;y<=r.y1;y++)yield `${MAPS_HOST}/${p.t.id}/${r.z}/${x}/${y}.webp`}
+const countFor=(b,maxZ,layers)=>{const rs=tileRanges(b,maxZ);let n=0,kb=0;for(const k of tpls(layers)){const sr=SRC[k];for(const r of rs)if(r.z<=sr.mz){n+=r.count;kb+=r.count*sr.kb}}
+  for(const p of topoParts(b,maxZ))for(const r of p.rs){n+=r.count;kb+=r.count*4}return{n,kb}};
 const baseCount=(b,maxZ)=>tileRanges(b,maxZ).reduce((s,r)=>s+r.count,0);
 const fmtBytes=n=>!n?'0 MB':n>=1073741824?(n/1073741824).toFixed(1)+' GB':n>=1048576?Math.round(n/1048576)+' MB':Math.max(1,Math.round(n/1024))+' KB';
 const viewB=()=>{const b=map.getBounds();return{n:b.getNorth(),s:b.getSouth(),e:b.getEast(),w:b.getWest()}};
@@ -1035,7 +1066,7 @@ function renderEstimate(){const b=viewB(),{n,kb}=countFor(b,dlZ,dlLayers),[w,h]=
   const off=!!dl||n>MAX_TILES;$('#dlBtn').disabled=off;$('#dlBtn').style.opacity=off?.4:1}
 $$('#zSeg button').forEach(b=>b.onclick=()=>{dlZ=+b.dataset.z;$$('#zSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderEstimate()});
 $$('#lSeg button').forEach(b=>b.onclick=()=>{dlLayers=b.dataset.l;$$('#lSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderEstimate()});
-map.on('moveend',()=>{if($('#mapsSheet').classList.contains('open'))renderEstimate()});
+map.on('moveend',()=>{if($('#mapsSheet').classList.contains('open')){renderEstimate();renderTopoList()}});
 
 const noCors=new Set();
 async function fetchTile(url){const host=new URL(url).host;
@@ -1105,7 +1136,7 @@ map.on('click',()=>$$('#mapsSheet.open,#logSheet.open,#landSheet.open,#guideShee
   else{const last=ls.get('lastBackup',0),nag=ls.get('bkNag',0),stuff=maps.length+pins.length+props.length;
     if(stuff>=3&&Date.now()-last>30*864e5&&Date.now()-nag>7*864e5){ls.set('bkNag',Date.now());setTimeout(()=>toast(last?'It\'s been a month since your last backup. Log → Backup & restore.':'Your maps and records live only on this phone. Make a backup: Log → Backup & restore.'),1500)}}}catch(e){toast('Storage unavailable: private browsing? Maps won\'t be saved.')}
   syncStack();applyStack();drawPins();detectLidar()})();
-window.__og={fitAffine,map,cal:()=>[calImgMap,calLiveMap],inPoly,areaM2}; // test hook
+window.__og={fitAffine,map,cal:()=>[calImgMap,calLiveMap],inPoly,areaM2,tileUrls,countFor}; // test hook
 }
 </script>
 </body>

@@ -1,0 +1,16 @@
+# OldGround map tools
+
+Not part of the app. These scripts build the ready-made historical topo maps and the server that delivers them.
+
+- `topo/`: turns an OCUL historical topo JPG into lined-up map tiles.
+  - `corners.py`: finds the map's neatline corners.
+  - `build_sheet.sh`: georeferences the sheet (NAD27 → Web Mercator) and makes WebP tiles at zoom 10–16.
+  - `dir2pmtiles.py`: packs the tiles into one PMTiles file.
+  - `publish.sh`: uploads that file to the R2 bucket `oldground-maps`.
+  - `mkcat.py`: rebuilds the app's `topos.json`.
+- `worker/`: the Cloudflare Worker at https://maps.oldground.workers.dev that serves `/<map id>/<z>/<x>/<y>.webp` from the PMTiles files in R2.
+  - Deploy: `npx wrangler deploy`.
+
+Source maps: OCUL Historical Topographic Map Digitization Project (public domain).
+
+The scripts use the scratch paths from the session that built them. Change those paths before rerunning.
