@@ -197,11 +197,22 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
 .cnote{font-size:14px;padding:10px 12px;border-radius:10px;background:rgba(255,194,51,.12);border-left:3px solid #ffc233;margin:10px 0}
 #gBody h3.sm{margin:18px 0 2px;padding-top:12px;font-size:15px}
 .cfilter{margin:4px 0 8px}
+.swbtn{width:40px;height:36px;flex:none;border-radius:10px;background:rgba(255,255,255,.08);display:grid;place-items:center}
+.swbtn svg{width:22px;height:22px;stroke:var(--ink);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.swbtn[aria-pressed=true]{background:var(--acc)}.swbtn[aria-pressed=true] svg{stroke:#fff}
+#swipe{position:fixed;inset:0;z-index:900;pointer-events:none}
+#swipe .line{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.35),0 0 12px rgba(0,0,0,.4)}
+#swipe .hit{position:absolute;top:0;bottom:0;width:36px;margin-left:-18px;pointer-events:auto;touch-action:none;cursor:ew-resize}
+#swipe .knob{position:absolute;width:52px;height:52px;margin:-26px 0 0 -26px;top:46%;border-radius:50%;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.45);display:grid;place-items:center;pointer-events:auto;touch-action:none;cursor:ew-resize}
+#swipe .knob svg{width:28px;height:28px;stroke:#151514;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#swipe .tag{position:absolute;top:calc(46% + 34px);font-size:12.5px;font-weight:700;padding:4px 9px;border-radius:8px;background:rgba(21,21,20,.82);color:#fff;white-space:nowrap;max-width:40vw;overflow:hidden;text-overflow:ellipsis}
+#swipe .tag.l{transform:translateX(calc(-100% - 10px))}#swipe .tag.r{transform:translateX(10px)}
 @media (prefers-reduced-motion:reduce){.sheet{transition:none}}
 </style>
 </head>
 <body>
 <div id="map" role="application" aria-label="Map"></div>
+<div id="swipe" hidden><div class="line"></div><div class="hit"></div><button class="knob" role="slider" aria-label="Swipe divider" aria-valuemin="0" aria-valuemax="100"><svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M8 8l-4 4 4 4"/><path d="M16 8l4 4-4 4"/></svg></button><span class="tag l"></span><span class="tag r"></span></div>
 
 <div id="top">
   <div id="chips" class="panel" role="toolbar" aria-label="Historical maps"></div>
@@ -215,7 +226,7 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
 </div>
 
 <div id="dock" class="panel">
-  <div class="slider"><b>Now</b><input id="op" type="range" min="0" max="100" value="70" aria-label="Old map opacity"><b id="thenLbl">Then</b></div>
+  <div class="slider"><b>Now</b><input id="op" type="range" min="0" max="100" value="70" aria-label="Old map opacity"><b id="thenLbl">Then</b><button class="swbtn" id="swBtn" aria-pressed="false" aria-label="Swipe compare"><svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M8 8l-4 4 4 4"/><path d="M16 8l4 4-4 4"/></svg></button></div>
   <div id="readout">No GPS fix yet</div>
   <div class="btns">
     <button id="gpsBtn" aria-label="Locate and follow me"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Locate</button>
@@ -557,10 +568,10 @@ function syncStack(){ // make sure every map and overlay has a stack entry; drop
 const topVisible=()=>{for(let i=stack.length-1;i>=0;i--)if(stack[i].vis)return stack[i].id;return null};
 function applyStack(){stack.forEach((e,i)=>{const pn=paneFor(e.id),el=map.getPane(pn);el.style.zIndex=401+i;el.style.opacity=e.op/100;
     const l=layerFor(e.id);if(!l)return;if(e.vis&&!map.hasLayer(l))l.addTo(map);else if(!e.vis&&map.hasLayer(l))map.removeLayer(l)});
-  ls.set('stack',stack);ls.set('focus',focusId);syncSlider();renderChips();if($('#mapsSheet').classList.contains('open')){renderStack();renderMapList()}}
+  ls.set('stack',stack);ls.set('focus',focusId);syncSlider();renderChips();swUpdate();if($('#mapsSheet').classList.contains('open')){renderStack();renderMapList()}}
 function syncSlider(){const e=focusId&&ent(focusId);opEl.disabled=!e;opEl.value=e?e.op:0;$('#thenLbl').textContent=e?chipOf(focusId):'Then';
   opEl.setAttribute('aria-label',e?`${nameOf(focusId)} opacity`:'No layer selected')}
-opEl.oninput=()=>{const e=focusId&&ent(focusId);if(!e)return;e.op=+opEl.value;map.getPane(paneFor(e.id)).style.opacity=e.op/100;ls.set('stack',stack);
+opEl.oninput=()=>{const e=focusId&&ent(focusId);if(!e)return;e.op=+opEl.value;map.getPane(paneFor(e.id)).style.opacity=swOn&&paneFor(e.id)===swPane?Math.max(.35,e.op/100):e.op/100;ls.set('stack',stack);
   const r=$(`#stackList li[data-id="${CSS.escape(e.id)}"] input`);if(r)r.value=e.op};
 function setFocus(id){const e=ent(id);if(!e)return;e.vis=true;if(e.op<15)e.op=70;focusId=id;applyStack()}
 function soloMap(id){stack.forEach(e=>{if(isMapId(e.id))e.vis=e.id===id});setFocus(id)}  // flip to one old map, leave LiDAR and shade as they are
@@ -589,6 +600,33 @@ function renderStack(){const l=$('#stackList');const rows=[...stack].reverse();
     li.querySelector('b').onclick=()=>setFocus(id);
     li.querySelector('input').oninput=ev=>{e.op=+ev.target.value;map.getPane(paneFor(id)).style.opacity=e.op/100;if(focusId===id)opEl.value=e.op;ls.set('stack',stack)};
     li.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{const i=stack.indexOf(e),j=i+(+b.dataset.mv);if(j<0||j>=stack.length)return;[stack[i],stack[j]]=[stack[j],stack[i]];applyStack();renderStack()})})}
+/* ---------- Swipe compare: clip the selected layer to the left of a draggable line ---------- */
+let swOn=false,swX=.5,swPane=null,swPrevOp=null;const swEl=$('#swipe');
+function swBelow(){const i=stack.findIndex(e=>e.id===focusId);for(let j=i-1;j>=0;j--)if(stack[j].vis)return chipOf(stack[j].id);
+  return({sat:'Today',street:'Today (streets)',topo:'Today (topo)'})[baseKey]||'Today'}
+function swClip(){if(!swPane)return;const el=map.getPane(swPane);if(!el)return;
+  const sz=map.getSize(),nw=map.containerPointToLayerPoint([0,0]),se=map.containerPointToLayerPoint(sz),cx=nw.x+sz.x*swX;
+  el.style.clip=`rect(${nw.y}px, ${cx}px, ${se.y}px, ${nw.x}px)`}
+function swClear(){if(swPane){const el=map.getPane(swPane);if(el)el.style.clip=''}swPane=null}
+function swUpdate(){if(!swOn)return;const e=focusId&&ent(focusId);
+  if(!e||!e.vis){swSet(false);return}
+  const pn=paneFor(focusId);if(pn!==swPane){swClear();swPane=pn}
+  map.getPane(pn).style.opacity=1;swDraw()}
+function swDraw(){const w=window.innerWidth,x=Math.round(w*swX);
+  swEl.querySelector('.line').style.left=swEl.querySelector('.hit').style.left=swEl.querySelector('.knob').style.left=x+'px';
+  const l=swEl.querySelector('.tag.l'),r=swEl.querySelector('.tag.r');l.style.left=r.style.left=x+'px';
+  l.textContent='◀ '+chipOf(focusId);r.textContent=swBelow()+' ▶';swEl.querySelector('.knob').setAttribute('aria-valuenow',Math.round(swX*100));swClip()}
+function swSet(on){if(on&&!(focusId&&ent(focusId)&&ent(focusId).vis)){toast('Turn on an old map or LiDAR first, then swipe.');return}
+  swOn=on;$('#swBtn').setAttribute('aria-pressed',on);swEl.hidden=!on;
+  if(on){swX=.5;swUpdate();toast('Drag the line. Left: '+chipOf(focusId)+'. Right: '+swBelow()+'.')}
+  else{const id=swPane&&stack.find(e=>paneFor(e.id)===swPane);swClear();if(id)map.getPane(paneFor(id.id)).style.opacity=id.op/100}}
+$('#swBtn').onclick=()=>swSet(!swOn);
+map.on('move zoomend viewreset resize',()=>swOn&&swClip());window.addEventListener('resize',()=>swOn&&swDraw());
+(()=>{let drag=false;const start=ev=>{drag=true;ev.preventDefault();ev.stopPropagation();ev.target.setPointerCapture&&ev.target.setPointerCapture(ev.pointerId)};
+  const mv=ev=>{if(!drag)return;swX=Math.min(.98,Math.max(.02,ev.clientX/window.innerWidth));swDraw()};
+  ['.hit','.knob'].forEach(sel=>{const el=swEl.querySelector(sel);el.addEventListener('pointerdown',start);el.addEventListener('pointermove',mv);
+    el.addEventListener('pointerup',()=>drag=false);el.addEventListener('pointercancel',()=>drag=false)});
+  swEl.querySelector('.knob').addEventListener('keydown',ev=>{const d={ArrowLeft:-.05,ArrowRight:.05}[ev.key];if(d){swX=Math.min(.98,Math.max(.02,swX+d));swDraw();ev.preventDefault()}})})();
 function renderMapList(){const l=$('#mapList');
   l.innerHTML=maps.length?[...maps].sort((a,b)=>(a.year||9999)-(b.year||9999)).map(m=>`<li data-id="${esc(m.id)}"><img class="thumb" src="${urlFor(m)}" alt=""><div class="t"><b>${esc(m.name)}</b><small>${esc(m.year||'Year unknown')} · ${m.points.length} points${m.rms!=null?` · ±${Math.round(m.rms)} m`:''}</small></div>
     <button class="ghost" data-a="show">${ent(m.id)&&ent(m.id).vis?'Showing':'Show'}</button><button class="ghost" data-a="more" aria-label="More">•••</button></li>`).join('')
