@@ -733,12 +733,12 @@ function guideCounty(id){const c=(G.counties||[]).find(x=>x.id===id);if(!c)retur
   $('#gBody').innerHTML=`<p class="gintro" style="margin-bottom:4px">County seat: ${esc(c.seat)}${c.shore?` · Shoreline: ${esc(c.shore)}`:''}</p>
    ${c.old?`<div class="cnote">${esc(c.old)}</div>`:''}
    <div class="row" style="margin:8px 0 2px"><button class="ghost" id="cMap">Show on map</button>${c.shore?'<button class="ghost" id="cBeach">Beach strategies</button>':''}</div>
-   <h3 class="sm">1870s–80s county atlas</h3><p class="note" style="margin:0">Landowner names, houses, schools, churches and mills on every lot. Blue links are confirmed scans.</p>
-   <div class="links">${atlasLinks}${ln(c.mcgill||'https://digital.library.mcgill.ca/countyatlas/','McGill landowner name index')}</div>
+   <h3 class="sm">1870s–80s county atlas</h3><p class="note" style="margin:0">Landowner names, houses, schools, churches and mills on every lot. Blue links go straight to the scan or index.</p>
+   <div class="links">${atlasLinks}${(c.mcg||[c.id]).map(m=>ln(`https://digital.library.mcgill.ca/countyatlas/${m}.htm`,`McGill landowner index${(c.mcg||[]).length>1?': '+m[0].toUpperCase()+m.slice(1):''}`,'v')).join('')||'<span class="note">No McGill landowner index for this district.</span>'}</div>
    <h3 class="sm">Historical topo maps, 1906–1977</h3><p class="note" style="margin:0">Free and already lined up. Search "Historical Topographic Index" on Scholars GeoPortal.</p>
    <div class="links">${ln('https://ocul.on.ca/topomaps/','OCUL topo project')}${ln('https://learn.scholarsportal.info/all-guides/geoportal/usinggeoportal/historical-topos/','How to find them')}</div>
    <h3 class="sm">1954 air photos</h3><p class="note" style="margin:0">Farms, lanes and buildings before modern development. Check each file's licence.</p>
-   <div class="links">${ln('https://mdl.library.utoronto.ca/collections/geospatial-data/air-photos-southern-ontario','U of T 1954 air photos')}</div>
+   <div class="links">${ln(gq('University of Toronto 1954 air photos southern Ontario'),'Find the U of T 1954 air photos')}</div>
    <h3 class="sm">Goad fire insurance plans (towns)</h3><p class="note" style="margin:0">Every building in town: hotels, liveries, stations, what each was built of.</p>
    <div class="links">${c.towns.slice(0,6).map(t=>ln(gq(`Goad fire insurance plan ${t} Ontario`),t)).join('')}</div>
    <h3 class="sm">Local history and archives</h3>
