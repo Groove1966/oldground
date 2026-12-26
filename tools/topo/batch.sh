@@ -6,6 +6,7 @@ i=0
 while read ID SRC SHEET SC; do
   i=$((i+1)); [ $(( (i-1) % NW )) -eq $W ] || continue
   grep -q "^$ID " published.txt 2>/dev/null && continue
+  grep -q "^$ID " review.txt 2>/dev/null && continue
   grep -q "^$ID " failed.txt 2>/dev/null && continue
   [ -f STOP ] && { echo "stopped"; exit 0; }
   if [ ${#SHEET} -gt 7 ]; then echo "$ID combined-sheet" >> failed.txt; continue; fi
