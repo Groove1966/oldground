@@ -288,6 +288,24 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
     <div class="seg" id="logSeg"><button data-l="pins" aria-pressed="true">Finds &amp; leads</button><button data-l="tracks" aria-pressed="false">Tracks</button></div>
     <ul class="list" id="logList"></ul>
     <div class="row" style="margin-top:14px"><button class="ghost" id="exportBtn">Export GeoJSON</button><button class="ghost" id="exportCsv">Export CSV</button></div>
+    <button class="ghost" id="bkOpen" style="width:100%;margin-top:10px">Backup &amp; restore</button>
+  </div>
+</section>
+
+<section id="bkSheet" class="sheet" aria-label="Backup and restore">
+  <header><h2>Backup &amp; restore</h2><button class="x" data-close>Done</button></header>
+  <div class="body">
+    <p class="note" id="bkLast" style="margin-top:0"></p>
+    <h3 style="margin-top:6px;border:0;padding:0">What to include</h3>
+    <div id="bkParts"></div>
+    <p class="note">For a buddy, untick Landowners so their names and phone numbers stay private. Downloaded offline tiles aren't included; download those again on the new phone.</p>
+    <button class="primary" id="bkMake" style="width:100%">Make backup file</button>
+    <p class="note" id="bkHint" hidden>On the share sheet, choose <b>Save to Files</b> and pick iCloud Drive, or AirDrop or text it to yourself or a buddy.</p>
+    <h3>Restore or add from a file</h3>
+    <p class="note" style="margin-top:0">Works with your own backups and with map packs from a buddy.</p>
+    <button class="ghost" id="bkPick" style="width:100%">Choose backup file…</button>
+    <input type="file" id="bkFile" hidden>
+    <div id="bkRestore"></div>
   </div>
 </section>
 
@@ -886,6 +904,70 @@ async function renderLog(){const l=$('#logList');
       li.querySelector('[data-a=show]').onclick=()=>{trackLines.clearLayers();const pl=L.polyline(t.points.map(p=>[p[0],p[1]]),{color:'#ff5a36',weight:4}).addTo(trackLines);closeSheets();map.fitBounds(pl.getBounds().pad(.2))};
       li.querySelector('[data-a=del]').onclick=async()=>{await del('tracks',t.id);renderLog()}})}}
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+/* ---------- Backup and restore: one file, Blobs stored raw after a JSON header ---------- */
+const BK_MAGIC='OGBK1\n',BK_PARTS=[['maps','Old maps (with their line-up)'],['pins','Finds & leads (with photos)'],['tracks','Tracks'],['props','Landowners & permissions'],['ls','Settings, layers & county checklists']];
+const BK_SKIP=new Set(['areas','lidarCfg','lastBackup','bkNag']);
+let bkFile=null;
+function packVal(v,blobs){if(v instanceof Blob){blobs.push(v);return{__b:blobs.length-1}}
+  if(Array.isArray(v))return v.map(x=>packVal(x,blobs));
+  if(v&&typeof v==='object'){const o={};for(const k in v)o[k]=packVal(v[k],blobs);return o}return v}
+function unpackVal(v,get){if(Array.isArray(v))return v.map(x=>unpackVal(x,get));
+  if(v&&typeof v==='object'){if(typeof v.__b==='number'&&Object.keys(v).length===1)return get(v.__b);const o={};for(const k in v)o[k]=unpackVal(v[k],get);return o}return v}
+async function bkCounts(){const c={};for(const s of ['maps','pins','tracks','props'])c[s]=(await all(s)).length;c.ls=Object.keys(localStorage).filter(k=>!BK_SKIP.has(k)).length;return c}
+async function renderBk(){const c=await bkCounts(),last=ls.get('lastBackup',null);
+  $('#bkLast').textContent=last?`Last backup: ${new Date(last).toLocaleDateString()} (${Math.floor((Date.now()-last)/864e5)} days ago).`:'No backup made on this phone yet.';
+  const lbl={maps:'map',pins:'pin',tracks:'track',props:'property',ls:'setting'};
+  $('#bkParts').innerHTML=BK_PARTS.map(([k,l])=>`<label class="sign"><input type="checkbox" value="${k}"${c[k]?' checked':' disabled'}><span>${l} <small style="color:var(--dim)">· ${c[k]} ${c[k]===1?lbl[k]:(k==='props'?'properties':lbl[k]+'s')}</small></span></label>`).join('');
+  $$('#bkParts input').forEach(i=>i.onchange=()=>{bkFile=null;$('#bkMake').textContent='Make backup file';$('#bkHint').hidden=true});
+  bkFile=null;$('#bkMake').textContent='Make backup file';$('#bkHint').hidden=true;$('#bkRestore').innerHTML=''}
+async function buildBackup(parts){const blobs=[],stores={};
+  for(const s of ['maps','pins','tracks','props'])if(parts.includes(s))stores[s]=packVal(await all(s),blobs);
+  const lsd={};if(parts.includes('ls'))for(const k of Object.keys(localStorage))if(!BK_SKIP.has(k))lsd[k]=localStorage.getItem(k);
+  const head=JSON.stringify({app:'OldGround',v:1,created:Date.now(),parts,stores,ls:lsd,blobs:blobs.map(b=>({size:b.size,type:b.type}))});
+  const hb=new TextEncoder().encode(head);
+  return new Blob([BK_MAGIC,String(hb.length).padStart(10,'0'),hb,...blobs],{type:'application/octet-stream'})}
+async function readBackup(file){const pre=await file.slice(0,16).text();if(!pre.startsWith(BK_MAGIC))throw new Error('That isn\'t an OldGround backup file.');
+  const n=parseInt(pre.slice(6,16),10),head=JSON.parse(await file.slice(16,16+n).text());let off=16+n;
+  const pos=head.blobs.map(b=>{const o=off;off+=b.size;return[o,b]});if(off>file.size)throw new Error('This backup file is incomplete.');
+  head.blob=i=>{const [o,b]=pos[i];return file.slice(o,o+b.size,b.type)};return head}
+$('#bkOpen').onclick=()=>{renderBk();openSheet('#bkSheet')};
+$('#bkMake').onclick=async()=>{const btn=$('#bkMake');
+  if(bkFile){ // second tap: hand the ready file to the share sheet while the tap still counts
+    const f=bkFile;if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'OldGround backup'});bkDone()}catch(e){if(e.name!=='AbortError')saveFile(f)}}else saveFile(f);return}
+  const parts=$$('#bkParts input:checked').map(i=>i.value);if(!parts.length)return toast('Tick at least one thing to back up.');
+  btn.disabled=true;btn.textContent='Packing…';
+  try{const b=await buildBackup(parts);const d=new Date().toLocaleDateString('en-CA');
+    const full=$$('#bkParts input:not(:disabled):not(:checked)').length===0;
+    bkFile=new File([b],`OldGround-${full?'backup':'pack'}-${d}.ogbackup`,{type:'application/octet-stream'});bkFile.full=full;
+    btn.textContent=`Save backup file (${fmtBytes(b.size)})`;$('#bkHint').hidden=false}
+  catch(e){toast('Backup failed: '+e.message);btn.textContent='Make backup file'}btn.disabled=false};
+function saveFile(f){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.parentNode&&a.parentNode.removeChild(a)},4000);bkDone()}
+function bkDone(){if(bkFile&&bkFile.full){ls.set('lastBackup',Date.now());renderBkLast()}toast('Backup saved. Keep it somewhere off this phone.')}
+function renderBkLast(){const last=ls.get('lastBackup',null);if(last)$('#bkLast').textContent=`Last backup: ${new Date(last).toLocaleDateString()} (today).`}
+$('#bkPick').onclick=()=>$('#bkFile').click();
+$('#bkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const box=$('#bkRestore');
+  let h;try{h=await readBackup(f)}catch(err){box.innerHTML=`<p class="cnote">${esc(err.message)}</p>`;return}
+  const names={maps:'old maps',pins:'finds & leads',tracks:'tracks',props:'properties'};
+  const one={maps:'old map',pins:'find or lead',tracks:'track',props:'property'};
+  const what=Object.entries(h.stores).map(([k,v])=>`${v.length} ${v.length===1?one[k]:names[k]}`).concat(h.parts.includes('ls')?['settings & checklists']:[]).join(', ')||'nothing';
+  box.innerHTML=`<div class="cnote"><b style="word-break:break-all">${esc(f.name)}</b><br>Made ${new Date(h.created).toLocaleString()}<br>Contains: ${esc(what)}</div>
+   <button class="primary" id="bkMerge" style="width:100%">Add to this phone</button>
+   <p class="note">Keeps everything already here. Items from this same backup get updated, not doubled.</p>
+   <button class="ghost" id="bkReplace" style="width:100%;color:#ff8a78">Replace this phone's data</button>
+   <p class="note">Wipes this phone's ${esc(Object.keys(h.stores).map(k=>names[k]).join(', ')||'settings')} first, then restores the backup. Use it when moving to a new phone.</p>`;
+  const go=async replace=>{if(replace&&!confirm('Replace this phone\'s data with the backup? This can\'t be undone.'))return;
+    $$('#bkRestore button').forEach(b=>b.disabled=true);
+    try{let n=0;for(const [s,recs] of Object.entries(h.stores)){const rows=[];
+        for(const r of recs)rows.push(await unpackAsync(r,h));
+        if(replace)await tx(s,'readwrite',st=>st.clear());
+        for(const r of rows){await put(s,r);n++}}
+      for(const [k,v] of Object.entries(h.ls||{}))if(replace||localStorage.getItem(k)==null)localStorage.setItem(k,v);
+      toast(`Restored ${n} items. Reloading…`);setTimeout(()=>location.reload(),900)}
+    catch(err){toast('Restore failed: '+err.message);$$('#bkRestore button').forEach(b=>b.disabled=false)}};
+  $('#bkMerge').onclick=()=>go(false);$('#bkReplace').onclick=()=>go(true)};
+async function unpackAsync(rec,h){const need=[];unpackVal(rec,i=>{need.push(i);return null});const got={};
+  for(const i of need)got[i]=new Blob([await h.blob(i).arrayBuffer()],{type:h.blobs[i].type}); // copy out of the file so saved data doesn't depend on it
+  return unpackVal(rec,i=>got[i])}
 $('#exportBtn').onclick=()=>download(`oldground-pins-${new Date().toLocaleDateString('en-CA')}.geojson`,JSON.stringify({type:'FeatureCollection',features:pins.map(p=>({type:'Feature',geometry:{type:'Point',coordinates:[p.lng,p.lat]},properties:{type:p.type,name:p.name,depth_cm:p.depth,target_id:p.vdi,notes:p.notes,gps_accuracy_m:p.acc,map:(maps.find(m=>m.id===p.mapId)||{}).name||null,created:new Date(p.created).toISOString()}}))},null,1),'application/geo+json');
 $('#exportCsv').onclick=()=>{const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
   download(`oldground-pins-${new Date().toLocaleDateString('en-CA')}.csv`,['type,name,lat,lng,depth_cm,target_id,notes,gps_accuracy_m,created',...pins.map(p=>[p.type,p.name,p.lat.toFixed(7),p.lng.toFixed(7),p.depth,p.vdi,p.notes,p.acc&&Math.round(p.acc),new Date(p.created).toISOString()].map(q).join(','))].join('\n'),'text/csv')};
@@ -981,7 +1063,9 @@ $('#logBtn').onclick=()=>{renderLog();openSheet('#logSheet')};
 map.on('click',()=>$$('#mapsSheet.open,#logSheet.open,#landSheet.open,#guideSheet.open').forEach(s=>s.classList.remove('open')));
 
 /* ---------- Boot ---------- */
-(async()=>{try{maps=await all('maps');pins=await all('pins');props=await all('props');drawProps();updBadge();const n=dueList().length;if(n)setTimeout(()=>toast(`${n} landowner follow-up${n>1?'s':''} due. Tap Land.`),1200)}catch(e){toast('Storage unavailable: private browsing? Maps won\'t be saved.')}
+(async()=>{try{maps=await all('maps');pins=await all('pins');props=await all('props');drawProps();updBadge();const n=dueList().length;if(n)setTimeout(()=>toast(`${n} landowner follow-up${n>1?'s':''} due. Tap Land.`),1200);
+  else{const last=ls.get('lastBackup',0),nag=ls.get('bkNag',0),stuff=maps.length+pins.length+props.length;
+    if(stuff>=3&&Date.now()-last>30*864e5&&Date.now()-nag>7*864e5){ls.set('bkNag',Date.now());setTimeout(()=>toast(last?'It\'s been a month since your last backup. Log → Backup & restore.':'Your maps and records live only on this phone. Make a backup: Log → Backup & restore.'),1500)}}}catch(e){toast('Storage unavailable: private browsing? Maps won\'t be saved.')}
   syncStack();applyStack();drawPins();detectLidar()})();
 window.__og={fitAffine,map,cal:()=>[calImgMap,calLiveMap],inPoly,areaM2}; // test hook
 }
