@@ -24,7 +24,9 @@ LAYOUT: year chips top, big Then/Now slider and four thumb buttons bottom; sheet
 --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#121211;color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
-#map{position:fixed;inset:0;background:#2a2a27}
+#map{position:fixed;inset:0;background:#2a2a27;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#svBtn[aria-pressed=true]{background:var(--acc)}#svBtn[aria-pressed=true] svg{stroke:#fff}
+#map.picking{cursor:crosshair}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none}
 :focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
@@ -224,6 +226,7 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
   <div id="chips" class="panel" role="toolbar" aria-label="Historical maps"></div>
   <button id="guideBtn" class="panel sbtn" aria-label="Field guide: strategies by sector"><svg viewBox="0 0 24 24"><path d="M4 5c3-1.5 5.5-1.5 8 0v15c-2.5-1.5-5-1.5-8 0z"/><path d="M12 5c2.5-1.5 5-1.5 8 0v15c-3-1.5-5.5-1.5-8 0"/></svg></button>
   <button id="searchBtn" class="panel sbtn" aria-label="Search for a place"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button>
+  <button id="svBtn" class="panel sbtn" aria-label="Street View or Google Earth: tap, then tap a spot" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><path d="M9 21l1-7-2-1 1-5h6l1 5-2 1 1 7"/></svg></button>
   <button id="baseBtn" class="panel" aria-label="Switch base map">SAT</button>
 </div>
 <div id="search" class="panel" hidden>
@@ -264,7 +267,7 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
     <div class="seg" id="zoneSeg"><button data-v="1" aria-pressed="true">Show</button><button data-v="0" aria-pressed="false">Hide</button></div>
     <label>Town and road names on the map</label>
     <div class="seg" id="lblSeg"><button data-v="1" aria-pressed="false">Show</button><button data-v="0" aria-pressed="true">Hide</button></div>
-    <p class="note">Tip: add an 1877 atlas plate, a 1930s topo and the 1954 air photo for the same area, then tap the year chips up top to flip through time. Press and hold anywhere on the map for Street View of that spot today.</p>
+    <p class="note">Tip: add an 1877 atlas plate, a 1930s topo and the 1954 air photo for the same area, then tap the year chips up top to flip through time. Tap the walking-person button (top right), then a spot, for Street View or Google Earth 3D of it today.</p>
 
     <h3>Offline areas</h3>
     <p class="note" id="offIntro">Frame the area you'll hunt on screen, then download its satellite and topo tiles here so the map works with no signal. Ready-made topo maps you've added come along automatically; your own old maps are already stored on the phone.</p>
@@ -774,13 +777,19 @@ function openPin(p){editing=p;photoBlob=p.photo||null;setPinType(p.type);
   const pv=$('#pPhotoPrev');pv.hidden=!p.photo;pv.src=photoUrl(p);$('#pDelete').hidden=!p.created;openSheet('#pinSheet')}
 /* ---------- Press and hold the map: Street View, pin, copy spot ---------- */
 const svUrl=ll=>`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${ll.lat.toFixed(6)},${ll.lng.toFixed(6)}`;
-map.on('contextmenu',e=>{const ll=e.latlng,c=`${ll.lat.toFixed(6)}, ${ll.lng.toFixed(6)}`;
+const earthUrl=ll=>`https://earth.google.com/web/@${ll.lat.toFixed(6)},${ll.lng.toFixed(6)},350a,900d,35y,0h,55t,0r`;
+function spotMenu(ll){toastEl.classList.remove('show');const c=`${ll.lat.toFixed(6)}, ${ll.lng.toFixed(6)}`;
   const el=document.createElement('div');
-  el.innerHTML=`<small>${c}</small><a class="sv" href="${svUrl(ll)}" target="_blank" rel="noopener">👁 Street View here</a><button data-a="pin">📍 Pin this spot</button><button data-a="copy">⧉ Copy location</button>`;
+  el.innerHTML=`<small>${c}</small><a class="sv" href="${svUrl(ll)}" target="_blank" rel="noopener">👁 Street View here</a><a href="${earthUrl(ll)}" target="_blank" rel="noopener">🌍 Google Earth 3D here</a><button data-a="pin">📍 Pin this spot</button><button data-a="copy">⧉ Copy location</button>`;
   const pop=L.popup({className:'hold',autoPanPadding:[20,90]}).setLatLng(ll).setContent(el).openOn(map);
-  el.querySelector('.sv').onclick=()=>{map.closePopup(pop);if(!navigator.onLine)toast('Street View needs a signal.')};
+  el.querySelectorAll('a').forEach(a=>a.onclick=()=>{map.closePopup(pop);if(!navigator.onLine)toast('That needs a signal.')});
   el.querySelector('[data-a=pin]').onclick=()=>{map.closePopup(pop);openPin({id:uid(),lat:ll.lat,lng:ll.lng,acc:null,picked:true,type:'lead',mapId:focusMapId()})};
-  el.querySelector('[data-a=copy]').onclick=async()=>{map.closePopup(pop);try{await navigator.clipboard.writeText(c);toast('Location copied')}catch(err){toast(c)}}});
+  el.querySelector('[data-a=copy]').onclick=async()=>{map.closePopup(pop);try{await navigator.clipboard.writeText(c);toast('Location copied')}catch(err){toast(c)}}}
+let svPick=false;
+function setPick(on){svPick=on;$('#svBtn').setAttribute('aria-pressed',on);$('#map').classList.toggle('picking',on);if(on){map.closePopup();toast('Now tap the spot you want to see')}}
+$('#svBtn').onclick=()=>setPick(!svPick);
+map.on('click',e=>{if(!svPick)return;setPick(false);spotMenu(e.latlng)});
+map.on('contextmenu',e=>{setPick(false);spotMenu(e.latlng)});   // press and hold still works too
 $('#pinBtn').onclick=()=>{const ll=fix&&(Date.now()-fix.t<30000)?fix.ll:map.getCenter();
   openPin({id:uid(),lat:ll.lat,lng:ll.lng,acc:fix&&(Date.now()-fix.t<30000)?fix.acc:null,type:'find',mapId:focusMapId()})};
 $('#pPhoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const r=await shrink(f,1600);photoBlob=r.blob;const pv=$('#pPhotoPrev');pv.src=URL.createObjectURL(r.blob);pv.hidden=false}catch(err){toast('Could not read that photo')}};
