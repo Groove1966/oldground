@@ -9,7 +9,7 @@ REPO=os.path.abspath(os.path.join(os.path.dirname(__file__),'..','..'))
 # publish exactly what is committed (HEAD), never half-finished edits in the working tree
 ROOT=tempfile.mkdtemp();atexit.register(shutil.rmtree,ROOT,True)
 subprocess.run(f'git -C "{REPO}" archive HEAD | tar -x -C "{ROOT}"',shell=True,check=True)
-SKIP={'.git','tools','README.md','.github'}
+SKIP={'.git','tools','README.md','.github','OldGround-app-section.mp4'}
 TOK=os.environ.get('CLOUDFLARE_API_TOKEN')
 def req(method,url,data=None,ctype=None):
   h={}
