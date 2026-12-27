@@ -414,10 +414,9 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
 <section id="logSheet" class="sheet" aria-label="Log">
   <header><h2>Finds log</h2><button class="x" data-close>Done</button></header>
   <div class="body">
-    <div class="seg" id="logSeg"><button data-l="pins" aria-pressed="true">Finds &amp; leads</button><button data-l="tracks" aria-pressed="false">Tracks</button></div>
+    <div class="seg" id="logSeg"><button data-l="pins" aria-pressed="true">Finds &amp; leads</button><button data-l="tracks" aria-pressed="false">Hunts</button></div>
     <div id="logTools">
       <div class="row" style="margin-top:10px"><button class="primary" id="logSnap">📷 Snap a find</button><button class="ghost" id="logLib">Add from Photos</button></div>
-      <div class="seg" id="logMode" style="margin-top:10px"><button data-m="all" aria-pressed="true">All finds</button><button data-m="hunts" aria-pressed="false">By hunt</button></div>
       <input id="logQ" type="search" placeholder="Search finds: cent, button, Smith farm…" autocomplete="off" style="margin-top:10px">
       <div class="cats" id="logCats"></div>
     </div>
@@ -1359,45 +1358,58 @@ $('#propCsv').onclick=()=>{const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
 
 /* ---------- Log + export ---------- */
 let logView='pins';
-$$('#logSeg button').forEach(b=>b.onclick=()=>{logView=b.dataset.l;$$('#logSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderLog()});
+$$('#logSeg button').forEach(b=>b.onclick=()=>{logView=b.dataset.l;openHuntId=null;$$('#logSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderLog()});
 const logRow=p=>`<li data-id="${esc(p.id)}">${p.photo?`<img class="thumb" src="${photoUrl(p)}" alt="">`:`<div class="thumb" style="display:grid;place-items:center"><div class="pin ${p.type}" style="transform:rotate(-45deg) scale(.8)"></div></div>`}<div class="t"><b>${esc(p.name||(p.type==='find'?'Unnamed find':'Unnamed lead'))}</b><small>${p.type==='find'?esc(p.cat||'Find'):'Lead'} · ${new Date(p.created).toLocaleDateString()}${p.depth!=null?` · ${esc(p.depth)} cm`:''}${p.vdi?` · ID ${esc(p.vdi)}`:''}${p.more&&p.more.length?` · ${p.more.length+1} photos`:''}${p.strat&&stratById[p.strat]?` · ${esc(stratById[p.strat].title)}`:''}</small></div><button class="ghost" data-a="go" aria-label="Show this find on the map">📍 Map</button></li>`;
 function bindRows(l){l.querySelectorAll('li[data-id]').forEach(li=>{const p=pins.find(x=>x.id===li.dataset.id);if(!p)return;li.querySelector('[data-a=go]').onclick=()=>{closeSheets();map.setView([p.lat,p.lng],19)};li.querySelector('.t').onclick=()=>openPin(p,{fromLog:true});const th=li.querySelector('.thumb');if(th)th.onclick=()=>openPin(p,{fromLog:true})})}
-/* ---------- Hunts: finds grouped by day and place, with that day's tracks ---------- */
-let logMode='all',openHuntId=null;
+/* ---------- Hunts: one per outing. A recorded track and the finds dug during it; finds with no track are grouped by day and place ---------- */
+let openHuntId=null;
 const dayKey=t=>new Date(t).toLocaleDateString('en-CA');
-async function buildHunts(){const finds=pins.filter(p=>p.type==='find').sort((a,b)=>a.created-b.created),tracks=await all('tracks').catch(()=>[]),hunts=[];
-  for(const p of finds){const d=dayKey(p.created);let h=hunts.find(h=>h.day===d&&dist([h.lat,h.lng],[p.lat,p.lng])<3000);
-    if(!h){h={day:d,id:d+'_'+hunts.filter(x=>x.day===d).length,finds:[],lat:p.lat,lng:p.lng};hunts.push(h)}
-    h.finds.push(p);h.lat=h.finds.reduce((a,f)=>a+f.lat,0)/h.finds.length;h.lng=h.finds.reduce((a,f)=>a+f.lng,0)/h.finds.length}
-  for(const h of hunts){h.tracks=tracks.filter(t=>dayKey(t.start)===h.day&&t.points.some(q=>dist(q,[h.lat,h.lng])<4000));
-    h.m=h.tracks.reduce((a,t)=>{for(let i=1;i<t.points.length;i++)a+=dist(t.points[i-1],t.points[i]);return a},0);
-    const pr=h.finds.map(f=>propAt(L.latLng(f.lat,f.lng))).find(Boolean);h.auto=pr?pr.name:'';h.start=h.finds[0].created;h.end=h.finds[h.finds.length-1].created}
+const nearTrack=(t,p)=>t.points.some(q=>dist(q,[p.lat,p.lng])<1500);
+async function buildHunts(){const finds=pins.filter(p=>p.type==='find').sort((a,b)=>a.created-b.created),tracks=(await all('tracks').catch(()=>[])).filter(t=>t.points&&t.points.length).sort((a,b)=>a.start-b.start),hunts=[];
+  for(const t of tracks)hunts.push({id:'t:'+t.id,track:t,finds:[],day:dayKey(t.start),t0:t.start,t1:t.end||t.start});
+  for(const p of finds){let h=hunts.find(h=>h.track&&p.created>=h.t0-30*6e4&&p.created<=h.t1+30*6e4&&nearTrack(h.track,p));
+    if(!h)h=hunts.find(h=>!h.track&&h.day===dayKey(p.created)&&dist([h.finds[0].lat,h.finds[0].lng],[p.lat,p.lng])<3000);
+    if(!h){const d=dayKey(p.created);h={id:'d:'+d+'_'+hunts.filter(x=>!x.track&&x.day===d).length,finds:[],day:d};hunts.push(h)}
+    h.finds.push(p)}
+  for(const h of hunts){const pts=[...h.finds.map(f=>[f.lat,f.lng]),...(h.track?h.track.points.map(q=>[q[0],q[1]]):[])];
+    h.lat=pts.reduce((a,q)=>a+q[0],0)/pts.length;h.lng=pts.reduce((a,q)=>a+q[1],0)/pts.length;h.pts=pts;
+    h.start=Math.min(...(h.track?[h.track.start]:[]),...h.finds.map(f=>f.created));h.end=Math.max(...(h.track?[h.track.end||h.track.start]:[]),...h.finds.map(f=>f.created));
+    h.m=0;if(h.track)for(let i=1;i<h.track.points.length;i++)h.m+=dist(h.track.points[i-1],h.track.points[i]);
+    const pr=h.finds.map(f=>propAt(L.latLng(f.lat,f.lng))).find(Boolean)||propAt(L.latLng(h.lat,h.lng));h.auto=pr?pr.name:''}
   if(hunts.some(h=>!h.auto)){try{gnames=gnames||await loadJSON('atlas/names.json');hunts.forEach(h=>{if(!h.auto)h.auto=nearPlace(h.lat,h.lng).replace(/^near /,'Near ')})}catch(e){}}
-  const names=ls.get('huntNames',{});hunts.forEach(h=>h.name=names[h.id]||h.auto||'Hunt');
+  const names=ls.get('huntNames',{});hunts.forEach(h=>{h.name=(h.track&&h.track.name)||names[h.id]||h.auto||'Hunt'});
   return hunts.sort((a,b)=>b.start-a.start)}
 const huntDate=h=>new Date(h.start).toLocaleDateString([], {weekday:'short',year:'numeric',month:'short',day:'numeric'});
+const hm=x=>new Date(x).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
 const huntCats=fs=>{const c={};fs.forEach(f=>{const k=f.cat||'Unsorted';c[k]=(c[k]||0)+1});return Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${esc(k)} ${n}`).join(' · ')};
-const kmTxt=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(1)+' km';
-async function renderHunts(l,shown,empty){const hunts=await buildHunts(),ids=new Set(shown.map(p=>p.id));
-  if(openHuntId){const h=hunts.find(x=>x.id===openHuntId);if(!h){openHuntId=null;return renderHunts(l,shown,empty)}
-    const fs=h.finds.filter(f=>ids.has(f.id)).sort((a,b)=>b.created-a.created),t=x=>new Date(x).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+const kmTxt=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(2)+' km';
+const huntLine=h=>`${huntDate(h)} · ${hm(h.start)}${h.end-h.start>6e4?` to ${hm(h.end)}`:''}`;
+const huntStats=h=>[`${h.finds.length} find${h.finds.length===1?'':'s'}`,h.track?`${kmTxt(h.m)} walked`:'',h.track?`${Math.round((h.end-h.start)/6e4)} min`:''].filter(Boolean).join(' · ');
+async function renameHunt(h){const n=prompt('Name this hunt, for example "Drayton" or "Smith farm, back field". The date stays with it.',h.name);if(n==null)return;const v=n.trim();
+  if(h.track){h.track.name=v||undefined;await put('tracks',h.track)}
+  else{const names=ls.get('huntNames',{});if(v)names[h.id]=v;else delete names[h.id];ls.set('huntNames',names)}renderLog()}
+async function renderHunts(l){const hunts=await buildHunts(),q=logQ;
+  const txt=h=>[h.name,h.auto,huntDate(h),new Date(h.start).toLocaleDateString([], {month:'long'}),...h.finds.map(p=>[p.name,p.notes,p.cat,p.ident&&p.ident.name].join(' '))].join(' ').toLowerCase();
+  if(openHuntId){const h=hunts.find(x=>x.id===openHuntId);if(!h){openHuntId=null;return renderHunts(l)}
+    const fs=h.finds.filter(f=>!q||[f.name,f.notes,f.cat,f.ident&&f.ident.name].join(' ').toLowerCase().includes(q)).sort((a,b)=>b.created-a.created);
     l.innerHTML=`<li class="hdet"><button class="ghost" id="hBack">◀ All hunts</button>
-      <div class="hhead"><h3>${esc(h.name)}</h3><button class="ghost" id="hName">Rename</button></div>
-      <small>${huntDate(h)} · ${t(h.start)} to ${t(h.end)} · ${h.finds.length} find${h.finds.length>1?'s':''}${h.m?` · ${kmTxt(h.m)} walked`:''}<br>${huntCats(h.finds)}</small>
-      <div class="row" style="margin-top:8px"><button class="primary" id="hMap">🗺 Show this hunt on the map</button></div></li>`+(fs.length?fs.map(logRow).join(''):'<li class="empty">No finds in this hunt match your search.</li>');
-    bindRows(l);$('#hBack').onclick=()=>{openHuntId=null;renderLog()};
-    $('#hName').onclick=()=>{const n=prompt('Name this hunt (for example "Smith farm, back field")',h.name);if(n==null)return;const names=ls.get('huntNames',{});if(n.trim())names[h.id]=n.trim();else delete names[h.id];ls.set('huntNames',names);renderLog()};
-    $('#hMap').onclick=()=>{trackLines.clearLayers();const pts=h.finds.map(f=>[f.lat,f.lng]);h.tracks.forEach(tr=>{const ll=tr.points.map(q=>[q[0],q[1]]);L.polyline(ll,{color:'#ff5a36',weight:4}).addTo(trackLines);pts.push(...ll)});
-      closeSheets();map.fitBounds(L.latLngBounds(pts).pad(.25),{maxZoom:19})};return}
-  const hs=hunts.filter(h=>h.finds.some(f=>ids.has(f.id)));
-  l.innerHTML=hs.length?hs.map(h=>{const ph=h.finds.filter(f=>f.photo).slice(-2).reverse();return `<li class="hunt" data-h="${esc(h.id)}"><div class="hth">${ph.map(f=>`<img src="${photoUrl(f)}" alt="">`).join('')}${h.finds.length>ph.length||!ph.length?`<span>${ph.length?'+'+(h.finds.length-ph.length):h.finds.length}</span>`:''}</div>
-    <div class="t"><b>${esc(h.name)}</b><small>${huntDate(h)} · ${h.finds.length} find${h.finds.length>1?'s':''}${h.m?` · ${kmTxt(h.m)} walked`:''}</small><small>${huntCats(h.finds)}</small></div></li>`}).join('')
-    :(pins.some(p=>p.type==='find')?'<li class="empty">No hunt has finds that match. Try another word or category.</li>':empty);
-  l.querySelectorAll('li.hunt').forEach(li=>li.onclick=()=>{openHuntId=li.dataset.h;renderLog();$('#logSheet .body').scrollTop=0})}
-$$('#logMode button').forEach(b=>b.onclick=()=>{logMode=b.dataset.m;openHuntId=null;$$('#logMode button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderLog()});
+      <div class="hhead"><h3>${esc(h.name)}</h3><button class="ghost" id="hName">✎ Rename</button></div>
+      <small>${huntLine(h)}<br>${huntStats(h)}${h.finds.length?'<br>'+huntCats(h.finds):''}</small>
+      <div class="row" style="margin-top:8px"><button class="primary" id="hMap">🗺 Show on the map</button>${h.track?'<button class="ghost danger" id="hDel">Delete track</button>':''}</div></li>`
+      +(fs.length?fs.map(logRow).join(''):`<li class="empty">${h.finds.length?'No finds in this hunt match your search.':'No finds logged on this hunt.'}</li>`);
+    bindRows(l);$('#hBack').onclick=()=>{openHuntId=null;renderLog()};$('#hName').onclick=()=>renameHunt(h);
+    $('#hMap').onclick=()=>{trackLines.clearLayers();if(h.track)L.polyline(h.track.points.map(q=>[q[0],q[1]]),{color:'#ff5a36',weight:4}).addTo(trackLines);closeSheets();map.fitBounds(L.latLngBounds(h.pts).pad(.25),{maxZoom:19})};
+    const dl=$('#hDel');if(dl)dl.onclick=async()=>{if(dl.dataset.sure!=='1'){dl.dataset.sure='1';dl.textContent='Tap again: delete the track (finds stay)';setTimeout(()=>{dl.dataset.sure='';dl.textContent='Delete track'},3500);return}
+      if(h.track.name&&h.finds.length){const names=ls.get('huntNames',{});names['d:'+dayKey(h.finds[0].created)+'_0']=h.track.name;ls.set('huntNames',names)}await del('tracks',h.track.id);openHuntId=null;trackLines.clearLayers();renderLog()};return}
+  const hs=hunts.filter(h=>!q||txt(h).includes(q));
+  l.innerHTML=hs.length?hs.map(h=>{const ph=h.finds.filter(f=>f.photo).slice(-2).reverse(),more=h.finds.length-ph.length;
+    return `<li class="hunt" data-h="${esc(h.id)}"><div class="hth">${ph.map(f=>`<img src="${photoUrl(f)}" alt="">`).join('')}${!ph.length?`<span>${h.track?'〰':'0'}</span>`:more>0?`<span>+${more}</span>`:''}</div>
+    <div class="t"><b>${esc(h.name)}</b><small>${huntLine(h)}</small><small>${huntStats(h)}</small></div><button class="ghost" data-a="ren" aria-label="Rename this hunt">✎</button></li>`}).join('')
+    :`<li class="empty">${hunts.length?'No hunt matches. Try a place, a find or a month.':'No hunts yet. Tap <b>Track</b> when you start detecting: your path is recorded, and every find you snap along the way is kept with that hunt. Name it afterwards, like “Drayton”.'}</li>`;
+  l.querySelectorAll('li.hunt').forEach(li=>{const h=hunts.find(x=>x.id===li.dataset.h);li.querySelector('[data-a=ren]').onclick=e=>{e.stopPropagation();renameHunt(h)};li.onclick=()=>{openHuntId=h.id;renderLog();$('#logSheet .body').scrollTop=0}})}
 let logCat='',logQ='';
 $('#logQ').oninput=e=>{logQ=e.target.value.trim().toLowerCase();renderLog()};
-async function renderLog(){const l=$('#logList');$('#logTools').hidden=logView!=='pins';
+async function renderLog(){const l=$('#logList');$('#logCats').style.display=logView!=='pins'?'none':'';$('#logQ').placeholder=logView==='pins'?'Search finds: cent, button, Smith farm…':'Search hunts: Drayton, dime, December…';
   if(logView==='pins'){
     const cnt={};pins.forEach(p=>{const k=p.type==='lead'?'Leads':(p.cat||'Unsorted');cnt[k]=(cnt[k]||0)+1});
     const keys=[...CATS,'Unsorted','Leads'].filter(k=>cnt[k]);if(logCat&&!cnt[logCat])logCat='';
@@ -1406,15 +1418,8 @@ async function renderLog(){const l=$('#logList');$('#logTools').hidden=logView!=
     const txt=p=>[p.name,p.notes,p.cat,p.ident&&p.ident.name,p.ident&&p.ident.era,(propAt(L.latLng(p.lat,p.lng))||{}).name].join(' ').toLowerCase();
     const s=[...pins].filter(p=>(!logCat||(logCat==='Leads'?p.type==='lead':p.type==='find'&&(p.cat||'Unsorted')===logCat))&&(!logQ||txt(p).includes(logQ))).sort((a,b)=>b.created-a.created);
     const empty=`<li class="empty">${pins.length?'Nothing matches. Try another word or category.':'Nothing logged yet. Tap Snap a find (or press and hold the Finds log button) to photograph a find: it\'s saved with the time and your GPS spot in one tap. Or tap Pin to mark a lead (old house site, school, crossroads) from the old map.'}</li>`;
-    if(logMode==='hunts')return renderHunts(l,s,empty);
     l.innerHTML=s.length?s.map(logRow).join(''):empty;bindRows(l)}
-  else{const tr=(await all('tracks')).sort((a,b)=>b.start-a.start);
-    l.innerHTML=tr.length?tr.map(t=>{let d=0;for(let i=1;i<t.points.length;i++)d+=dist(t.points[i-1],t.points[i]);const mins=Math.round(((t.end||t.start)-t.start)/60000);
-      return `<li data-id="${esc(t.id)}"><div class="t"><b>${new Date(t.start).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})}</b><small>${d<1000?Math.round(d)+' m':(d/1000).toFixed(2)+' km'} · ${mins} min</small></div><button class="ghost" data-a="show">Show</button><button class="ghost danger" data-a="del">Delete</button></li>`}).join('')
-      :`<li class="empty">No tracks yet. Tap Track when you start a hunt to see the ground you've covered.</li>`;
-    l.querySelectorAll('li[data-id]').forEach(li=>{const t=tr.find(x=>x.id===li.dataset.id);
-      li.querySelector('[data-a=show]').onclick=()=>{trackLines.clearLayers();const pl=L.polyline(t.points.map(p=>[p[0],p[1]]),{color:'#ff5a36',weight:4}).addTo(trackLines);closeSheets();map.fitBounds(pl.getBounds().pad(.2))};
-      li.querySelector('[data-a=del]').onclick=async()=>{await del('tracks',t.id);renderLog()}})}}
+  else return renderHunts(l)}
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 /* ---------- Backup and restore: one file, Blobs stored raw after a JSON header ---------- */
 const BK_MAGIC='OGBK1\n',BK_PARTS=[['maps','Old maps (with their line-up)'],['pins','Finds & leads (with photos)'],['tracks','Tracks'],['props','Landowners & permissions'],['ls','Settings, layers & county checklists']];
@@ -1743,11 +1748,11 @@ const TOUR=[
  {el:'#svBtn',t:'Street View and 3D',p:'Tap this, then tap a spot to see it in Street View or Google Earth 3D. Great for checking access and the lay of the land before you go.'},
  {el:'#baseBtn',t:'Base map',p:'Switch the map underneath between air photos and the road map.'},
  {el:'#gpsBtn',t:'Locate',p:'Shows where you are and follows you as you walk. Turn it on when you start hunting so your finds land in the right spot.'},
- {el:'#recBtn',t:'Track',p:'Records the path you walk, so you can see what ground you\'ve covered and come back to the gaps.'},
+ {el:'#recBtn',t:'Track',p:'Tap it when you start detecting. It records the path you walk and starts a <b>hunt</b>: every find you snap is kept with it, and you can name it afterwards (like “Drayton”) in Finds log → Hunts.'},
  {el:'#pinBtn',t:'Pin',p:'Drop a <b>lead</b> (an old house site, school or crossroads you spotted on an old map) or a find at your spot.'},
  {el:'#landBtn',t:'Land',p:'Keep track of landowners and permissions: who said yes, the boundary, and when to follow up.'},
  {el:'#mapsBtn',t:'Layers',p:'All your maps: ready-made old maps, your own scans, LiDAR, older air photos for this spot, and <b>offline areas</b> to download before you lose signal.'},
- {el:'#logBtn',t:'Finds log',p:'Every find you log, sorted into Coins, Buttons, Relics and more, with search. <b>Press and hold</b> this button to open the camera: snap a find and it\'s saved with the photo, time and GPS spot. Then tap <b>Identify it</b> for a quick ID (Pro).'},
+ {el:'#logBtn',t:'Finds log',p:'Every find you log, sorted into Coins, Buttons, Relics and more, with search. The <b>Hunts</b> tab keeps each outing: your track and the finds from it, named the way you like. <b>Press and hold</b> this button to open the camera: snap a find and it\'s saved with the photo, time and GPS spot. Then tap <b>Identify it</b> for a quick ID (Pro).'},
  {t:'How to research a spot',p:'<ol style="margin:0;padding-left:20px"><li><b>Search</b> a town or old hamlet.</li><li><b>Scout</b> it for leads.</li><li><b>Flip the years</b> to find old houses, schools and lanes.</li><li><b>Pin</b> the leads.</li><li>Get permission in <b>Land</b>.</li><li>Download it <b>offline</b>, go hunt, and <b>snap your finds</b>.</li></ol>'},
  {t:'You\'re ready',p:'Good hunting. Respect the land, fill your holes, and always get permission.'}];
 let tourI=0;
