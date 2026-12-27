@@ -237,6 +237,61 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
 #swipe .tag{position:absolute;top:calc(46% + 34px);font-size:12.5px;font-weight:700;padding:4px 9px;border-radius:8px;background:rgba(21,21,20,.82);color:#fff;white-space:nowrap;max-width:40vw;overflow:hidden;text-overflow:ellipsis}
 #swipe .tag.l{transform:translateX(calc(-100% - 10px))}#swipe .tag.r{transform:translateX(10px)}
 @media (prefers-reduced-motion:reduce){.sheet{transition:none}}
+
+/* ---------- Home screen: the Treasure Portal ---------- */
+#home{position:fixed;inset:0;z-index:5000;background:radial-gradient(120% 80% at 50% 30%,#2a241a 0%,#15140f 55%,#0d0c0a 100%);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(var(--st,0px) + 24px) 24px calc(var(--sb,0px) + 24px);overflow:hidden;transition:opacity .45s ease,transform .45s ease}
+#home.gone{opacity:0;transform:scale(1.06);pointer-events:none}
+#home .kick{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:#d9cba8;opacity:.85;margin:0}
+#home h1{font-family:ui-serif,Georgia,'Times New Roman',serif;font-weight:700;font-size:40px;margin:2px 0 0;letter-spacing:-.5px}
+#home .tag{color:#d9cba8;margin:4px 0 0;font-size:15px}
+.portal{position:relative;width:min(64vw,260px);aspect-ratio:1;margin:26px 0 18px;flex-shrink:0}
+.portal .sweep{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,rgba(255,90,54,0) 0deg,rgba(255,90,54,0) 290deg,rgba(255,90,54,.55) 360deg);animation:spin 3.2s linear infinite;-webkit-mask:radial-gradient(circle,transparent 38%,#000 39%);mask:radial-gradient(circle,transparent 38%,#000 39%)}
+.portal .ring{position:absolute;inset:0;border-radius:50%;border:1.5px solid rgba(217,203,168,.35);box-shadow:inset 0 0 0 18px rgba(217,203,168,.04),inset 0 0 0 36px rgba(217,203,168,.03)}
+.portal .ring.r2{inset:14%;border-color:rgba(217,203,168,.22)}
+.portal .ping{position:absolute;inset:22%;border-radius:50%;border:2px solid rgba(255,90,54,.7);animation:ping 2.4s ease-out infinite}
+.portal .ping.p2{animation-delay:1.2s}
+.portal .av{position:absolute;inset:24%;border-radius:50%;background:#2b2620 center/cover no-repeat;border:3px solid #d9cba8;display:grid;place-items:center;font-size:clamp(44px,15vw,68px);box-shadow:0 0 30px rgba(255,90,54,.35);animation:pop .7s cubic-bezier(.2,1.6,.4,1) both,float 4s ease-in-out .7s infinite;cursor:pointer}
+.portal .av small{position:absolute;bottom:-6px;right:-4px;background:#ff5a36;color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:3px 7px;border:2px solid #15140f}
+.portal .orbit{position:absolute;inset:-4%;animation:spin 9s linear infinite}
+.portal .orbit.o2{inset:6%;animation-duration:13s;animation-direction:reverse}
+.portal .coin{position:absolute;top:0;left:50%;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe9a0,#d4a326 55%,#8a6514);box-shadow:0 0 12px rgba(255,210,90,.7)}
+.portal .orbit.o2 .coin{top:auto;bottom:0;width:15px;height:15px;margin-left:-7px;background:radial-gradient(circle at 35% 30%,#ffd6b0,#c46a2c 55%,#6d3410)}
+.portal .spark{position:absolute;width:6px;height:6px;border-radius:50%;background:#fff3c4;box-shadow:0 0 8px #ffd76a;animation:twinkle 2.6s ease-in-out infinite}
+#home .hi{font-size:20px;font-weight:700;margin:0;text-align:center}
+#home .stat{color:var(--dim);font-size:14px;margin:6px 0 0;text-align:center;min-height:20px}
+#home .go{display:flex;flex-direction:column;gap:10px;width:min(100%,340px);margin-top:22px}
+#home .go button{min-height:54px;border-radius:16px;font-size:17px;font-weight:700}
+#home .start{background:#ff5a36;color:#fff;animation:glow 2.4s ease-in-out infinite}
+#home .tour{background:rgba(255,255,255,.08);color:var(--ink);border:1px solid rgba(255,255,255,.14)}
+#home .skip{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:13px;margin-top:14px}
+#home .skip input{width:18px;height:18px;accent-color:#ff5a36}
+#avPick{position:fixed;inset:0;z-index:5100;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
+#avPick[hidden]{display:none}
+#avPick .card{background:#1c1b18;border-radius:22px 22px 0 0;padding:18px 18px calc(var(--sb,0px) + 18px);width:100%;max-width:520px;color:var(--ink)}
+#avPick h3{margin:0 0 10px}#avPick .emo{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:10px 0}
+#avPick .emo button{aspect-ratio:1;border-radius:50%;font-size:28px;background:rgba(255,255,255,.07);border:2px solid transparent}
+#avPick .emo button[aria-pressed=true]{border-color:#ff5a36}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes ping{0%{transform:scale(.9);opacity:.9}100%{transform:scale(1.9);opacity:0}}
+@keyframes pop{0%{transform:scale(.2);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes twinkle{0%,100%{opacity:0;transform:scale(.4)}50%{opacity:1;transform:scale(1)}}
+@keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(255,90,54,.0)}50%{box-shadow:0 0 22px 2px rgba(255,90,54,.55)}}
+@media (max-height:700px){#home h1{font-size:32px}.portal{width:min(48vw,190px);margin:14px 0 10px}#home .go{margin-top:12px}#home .go button{min-height:48px}#home .skip{margin-top:8px}#home .tag{font-size:14px}}
+@media (prefers-reduced-motion:reduce){#home *,#home{animation:none!important;transition:none!important}}
+/* ---------- Guided tour: one bubble at a time ---------- */
+#tour{position:fixed;inset:0;z-index:4800}
+#tour[hidden]{display:none}
+#tour .hole{position:fixed;border-radius:16px;box-shadow:0 0 0 9999px rgba(8,8,6,.72);border:2px solid #ff5a36;transition:all .35s ease;pointer-events:none}
+#tour .hole.none{width:0!important;height:0!important;border:0;left:50%!important;top:50%!important}
+#tour .bub{position:fixed;left:14px;right:14px;max-width:420px;margin:0 auto;background:#f4f2ee;color:#15140f;border-radius:18px;padding:16px 16px 12px;box-shadow:0 10px 30px rgba(0,0,0,.5);transition:top .35s ease}
+#tour .bub h4{margin:0 0 6px;font-size:18px}#tour .bub p{margin:0 0 6px;font-size:15px;line-height:1.4}
+#tour .bub .ctl{display:flex;align-items:center;gap:8px;margin-top:10px}
+#tour .bub .ctl button{min-height:42px;padding:0 16px;border-radius:12px;font-weight:700;font-size:15px}
+#tour .bub .nx{background:#ff5a36;color:#fff;margin-left:auto}#tour .bub .bk{background:#e4dfd4;color:#15140f}
+#tour .bub .sk{background:none;color:#6b665c;padding:0 6px!important}#tour .bub .n{font-size:12px;color:#6b665c}
+#tour .bub .arrow{position:absolute;left:var(--ax,50%);width:16px;height:16px;background:#f4f2ee;transform:translateX(-50%) rotate(45deg)}
+#tour .bub.below .arrow{top:-7px}#tour .bub.above .arrow{bottom:-7px}#tour .bub.mid .arrow{display:none}
 </style>
 </head>
 <body>
@@ -466,6 +521,29 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
   </div>
 </div>
 
+<div id="home" aria-label="OldGround home">
+  <p class="kick">OldGround</p>
+  <h1>Treasure Portal</h1>
+  <p class="tag">See what the ground remembers.</p>
+  <div class="portal" aria-hidden="true">
+    <div class="ring"></div><div class="ring r2"></div><div class="sweep"></div><div class="ping"></div><div class="ping p2"></div>
+    <div class="orbit"><i class="coin"></i></div><div class="orbit o2"><i class="coin"></i></div>
+    <i class="spark" style="top:8%;left:18%"></i><i class="spark" style="top:20%;right:6%;animation-delay:.9s"></i><i class="spark" style="bottom:12%;left:8%;animation-delay:1.7s"></i><i class="spark" style="bottom:4%;right:22%;animation-delay:.4s"></i>
+    <div class="av" id="homeAv" role="button" aria-label="Change your avatar"><small>Edit</small></div>
+  </div>
+  <p class="hi" id="homeHi"></p>
+  <p class="stat" id="homeStat"></p>
+  <div class="go"><button class="start" id="homeStart">Start hunting</button><button class="tour" id="homeTour">🧭 Take the tour</button></div>
+  <label class="skip"><input type="checkbox" id="homeSkip"> Open straight to the map next time</label>
+</div>
+<div id="avPick" hidden><div class="card">
+  <h3>Your hunter</h3>
+  <label for="avName">What should we call you?</label><input id="avName" type="text" placeholder="Your first name or a nickname" maxlength="24" autocomplete="given-name">
+  <label style="margin-top:12px">Pick an avatar</label>
+  <div class="emo" id="avEmo"></div>
+  <div class="row"><label class="ghost" style="display:inline-flex;align-items:center;margin:0;color:var(--ink)">📷 Use a photo<input id="avPhoto" type="file" accept="image/*" hidden></label><button class="primary" id="avSave" style="margin-left:auto">Save</button></div>
+</div></div>
+<div id="tour" hidden><div class="hole"></div><div class="bub"><i class="arrow"></i><h4></h4><div class="txt"></div><div class="ctl"><button class="sk">Skip tour</button><span class="n"></span><button class="bk">Back</button><button class="nx">Next</button></div></div></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="vendor/leaflet.js"></script>
@@ -1078,12 +1156,13 @@ $('#signList').addEventListener('change',readSigns);
 $('#pStrat').addEventListener('change',()=>{if(stratSector($('#pStrat').value)==='forest')$('#pSigns').open=true});
 const tagCount=ids=>pins.filter(p=>ids.includes(p.strat)).length;
 function guideHome(){$('#gTitle').textContent='Field guide';$('#gBack').hidden=true;
-  $('#gBody').innerHTML=`<p class="gintro">Pick the kind of hunting you're doing. Each sector has its strategies, the research tools that fit it, and its rules.</p>
+  $('#gBody').innerHTML=`<div class="row" style="margin:0 0 10px"><button class="ghost" id="gHome">🏠 Home screen</button><button class="ghost" id="gTour">🧭 Take the tour</button></div><p class="gintro">Pick the kind of hunting you're doing. Each sector has its strategies, the research tools that fit it, and its rules.</p>
   <div class="sectors">${G.sectors.map(sec=>{const n=tagCount(sec.strats);return `<button class="sector" data-s="${esc(sec.id)}" style="background:${sec.color}">${n?`<span class="cnt">${n} pin${n>1?'s':''}</span>`:''}<svg viewBox="0 0 24 24">${SECT_ICON[sec.id]||''}</svg><b>${esc(sec.title)}</b><small>${esc(sec.line)}</small></button>`}).join('')}</div>
   <h3>Research by county</h3><p class="gintro" style="margin-bottom:6px">Atlases, topos, air photos, fire plans and archives for every county in your 3-hour zone.</p>
   <input class="cfilter" id="cFilter" type="text" placeholder="Filter counties or towns (e.g. Huron, Fergus)" aria-label="Filter counties">
   <ul class="clist" id="cList"></ul>
   <h3>Ground rules in Ontario</h3><ul class="rules">${G.rules.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>`;
+  $('#gHome').onclick=showHome;$('#gTour').onclick=startTour;
   $$('#gBody .sector').forEach(b=>b.onclick=()=>guideSector(b.dataset.s));renderCList('');$('#cFilter').oninput=e=>renderCList(e.target.value);$('#gBody').scrollTop=0;ls.set('gsec',null)}
 const cDone=id=>ls.get('cty_'+id,[]);
 function renderCList(q){q=q.trim().toLowerCase();const cs=(G.counties||[]).filter(c=>!q||c.name.toLowerCase().includes(q)||c.towns.some(t=>t.toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name));
@@ -1522,11 +1601,79 @@ $('#mapsBtn').onclick=()=>{renderStack();renderMapList();renderAreas();renderEst
   lb.onclick=()=>{if(held==='snap'){held=false;return}renderLog();openSheet('#logSheet')}}
 map.on('click',()=>$$('#mapsSheet.open,#logSheet.open,#landSheet.open,#guideSheet.open').forEach(s=>s.classList.remove('open')));
 
+
+/* ---------- Home screen (Treasure Portal) and guided tour ---------- */
+const AV_EMO=['🧭','⛏️','🪙','🗝️','🏺','🤠','🦅','🐺','🍁','⚓','🔦','🛡️'];
+function homeAv(){const a=ls.get('avatar',{e:'🧭'}),el=$('#homeAv');el.style.backgroundImage=a.img?`url(${a.img})`:'';el.firstChild&&el.firstChild.nodeType===3&&el.firstChild.remove();if(!a.img)el.insertBefore(document.createTextNode(a.e||'🧭'),el.firstChild)}
+function renderHome(){const n=ls.get('hunter','');homeAv();
+  const h=new Date().getHours(),part=h<12?'Good morning':h<17?'Good afternoon':'Good evening';
+  $('#homeHi').textContent=n?`${part}, ${n}. Ready to dig?`:`${part}, treasure hunter.`;
+  const f=pins.filter(p=>p.type==='find').sort((a,b)=>b.created-a.created),l=pins.filter(p=>p.type==='lead').length;
+  $('#homeStat').textContent=f.length?`${f.length} find${f.length>1?'s':''} logged · last: ${f[0].name||f[0].cat||'a find'}, ${new Date(f[0].created).toLocaleDateString([], {month:'short',day:'numeric'})}${l?` · ${l} lead${l>1?'s':''} waiting`:''}`
+    :l?`${l} lead${l>1?'s':''} waiting to be hunted.`:'Your first find is out there. Let\'s go look.';
+  $('#homeSkip').checked=!!ls.get('skipHome',false)}
+function showHome(){closeSheets();renderHome();const h=$('#home');h.hidden=false;requestAnimationFrame(()=>h.classList.remove('gone'))}
+function hideHome(){const h=$('#home');h.classList.add('gone');setTimeout(()=>{h.hidden=true;map.invalidateSize()},460)}
+$('#homeStart').onclick=hideHome;
+$('#homeTour').onclick=()=>{hideHome();setTimeout(startTour,480)};
+$('#homeSkip').onchange=e=>ls.set('skipHome',e.target.checked);
+let avSel=null;
+function openAvPick(){const a=ls.get('avatar',{e:'🧭'});avSel={...a};$('#avName').value=ls.get('hunter','');
+  const draw=()=>{$('#avEmo').innerHTML=AV_EMO.map(e=>`<button type="button" aria-pressed="${!avSel.img&&avSel.e===e}">${e}</button>`).join('');
+    $$('#avEmo button').forEach(b=>b.onclick=()=>{avSel={e:b.textContent};draw()})};draw();$('#avPick').hidden=false}
+$('#homeAv').onclick=openAvPick;
+$('#avPick').onclick=e=>{if(e.target.id==='avPick')$('#avPick').hidden=true};
+$('#avPhoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const url=URL.createObjectURL(f),img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
+    const S=320,c=document.createElement('canvas');c.width=c.height=S;const k=Math.min(img.naturalWidth,img.naturalHeight);
+    c.getContext('2d').drawImage(img,(img.naturalWidth-k)/2,(img.naturalHeight-k)/2,k,k,0,0,S,S);URL.revokeObjectURL(url);
+    avSel={img:c.toDataURL('image/jpeg',.82)};$$('#avEmo button').forEach(b=>b.setAttribute('aria-pressed','false'));toast('Photo picked. Tap Save.')}catch(err){toast('Could not read that photo')}};
+$('#avSave').onclick=()=>{ls.set('avatar',avSel);ls.set('hunter',$('#avName').value.trim());$('#avPick').hidden=true;renderHome()};
+
+const TOUR=[
+ {t:'Welcome to OldGround',p:'A quick walk through the buttons, about two minutes. Tap Next to go on, or Skip any time. You can replay it from the Field guide (the book button).'},
+ {el:'#map',t:'The map',p:'Drag to move, pinch to zoom. <b>Press and hold</b> any spot for Street View, Google Earth, or to drop a pin there.',pad:-60},
+ {el:'#chips',t:'Flip through time',p:'Each chip is an old map or air photo year for this area: 1870s atlases, 1930s topos, air photos. Tap one to lay it over today\'s map.'},
+ {el:'#dock .slider',t:'Now and Then',p:'Slide to fade between today and the old map. The button on the right gives you a <b>swipe</b> line to compare side by side.'},
+ {el:'#searchBtn',t:'Search',p:'Find a town, an old hamlet that\'s gone from today\'s maps, a lot and concession (“lot 12 con 7 Garafraxa”), or coordinates. Search results also offer <b>Scout</b>: a research guide for that place (Pro).'},
+ {el:'#guideBtn',t:'Field guide',p:'Hunting strategies for fields, woods, beaches and water, plus research links for every county: atlases, topos, air photos and archives. This tour lives here too.'},
+ {el:'#svBtn',t:'Street View and 3D',p:'Tap this, then tap a spot to see it in Street View or Google Earth 3D. Great for checking access and the lay of the land before you go.'},
+ {el:'#baseBtn',t:'Base map',p:'Switch the map underneath between air photos and the road map.'},
+ {el:'#gpsBtn',t:'Locate',p:'Shows where you are and follows you as you walk. Turn it on when you start hunting so your finds land in the right spot.'},
+ {el:'#recBtn',t:'Track',p:'Records the path you walk, so you can see what ground you\'ve covered and come back to the gaps.'},
+ {el:'#pinBtn',t:'Pin',p:'Drop a <b>lead</b> (an old house site, school or crossroads you spotted on an old map) or a find at your spot.'},
+ {el:'#landBtn',t:'Land',p:'Keep track of landowners and permissions: who said yes, the boundary, and when to follow up.'},
+ {el:'#mapsBtn',t:'Layers',p:'All your maps: ready-made old maps, your own scans, LiDAR, older air photos for this spot, and <b>offline areas</b> to download before you lose signal.'},
+ {el:'#logBtn',t:'Finds log',p:'Every find you log, sorted into Coins, Buttons, Relics and more, with search. <b>Press and hold</b> this button to open the camera: snap a find and it\'s saved with the photo, time and GPS spot. Then tap <b>Identify it</b> for a quick ID (Pro).'},
+ {t:'How to research a spot',p:'<ol style="margin:0;padding-left:20px"><li><b>Search</b> a town or old hamlet.</li><li><b>Scout</b> it for leads.</li><li><b>Flip the years</b> to find old houses, schools and lanes.</li><li><b>Pin</b> the leads.</li><li>Get permission in <b>Land</b>.</li><li>Download it <b>offline</b>, go hunt, and <b>snap your finds</b>.</li></ol>'},
+ {t:'You\'re ready',p:'Good hunting. Respect the land, fill your holes, and always get permission.'}];
+let tourI=0;
+function startTour(){tourI=0;closeSheets();$('#tour').hidden=false;tourShow()}
+function endTour(){$('#tour').hidden=true;ls.set('toured',true)}
+function tourShow(){const st=TOUR[tourI],hole=$('#tour .hole'),bub=$('#tour .bub');
+  bub.querySelector('h4').textContent=st.t;bub.querySelector('.txt').innerHTML=st.p.startsWith('<')?st.p:`<p>${st.p}</p>`;
+  bub.querySelector('.n').textContent=`${tourI+1} of ${TOUR.length}`;bub.querySelector('.bk').hidden=tourI===0;
+  bub.querySelector('.nx').textContent=tourI===TOUR.length-1?'Start hunting':'Next';bub.querySelector('.sk').hidden=tourI===TOUR.length-1;
+  const el=st.el&&$(st.el),r=el&&el.getBoundingClientRect(),vh=innerHeight;
+  bub.classList.remove('above','below','mid');
+  if(!r||!r.width){hole.classList.add('none');bub.classList.add('mid');bub.style.top=Math.max(20,(vh-bub.offsetHeight)/2)+'px';return}
+  hole.classList.remove('none');const pd=st.pad??6,big=st.pad<0;
+  const box=big?{l:r.left+40,t:r.top+120,w:r.width-80,h:Math.min(r.height-380,vh*.35)}:{l:r.left-pd,t:r.top-pd,w:r.width+2*pd,h:r.height+2*pd};
+  Object.assign(hole.style,{left:box.l+'px',top:box.t+'px',width:box.w+'px',height:box.h+'px'});
+  const bh=bub.offsetHeight,below=box.t+box.h/2<vh/2;
+  bub.classList.add(below?'below':'above');bub.style.top=(below?box.t+box.h+14:box.t-bh-14)+'px';
+  const br=bub.getBoundingClientRect();bub.style.setProperty('--ax',Math.min(br.width-24,Math.max(24,box.l+box.w/2-br.left))+'px')}
+$('#tour .nx').onclick=()=>{if(tourI>=TOUR.length-1)return endTour();tourI++;tourShow()};
+$('#tour .bk').onclick=()=>{if(tourI>0){tourI--;tourShow()}};
+$('#tour .sk').onclick=endTour;
+addEventListener('resize',()=>{if(!$('#tour').hidden)tourShow()});
+
 /* ---------- Boot ---------- */
 (async()=>{try{maps=await all('maps');pins=await all('pins');props=await all('props');drawProps();updBadge();const n=dueList().length;if(n)setTimeout(()=>toast(`${n} landowner follow-up${n>1?'s':''} due. Tap Land.`),1200);
   else{const last=ls.get('lastBackup',0),nag=ls.get('bkNag',0),stuff=maps.length+pins.length+props.length;
-    if(stuff>=3&&Date.now()-last>30*864e5&&Date.now()-nag>7*864e5){ls.set('bkNag',Date.now());setTimeout(()=>toast(last?'It\'s been a month since your last backup. Log → Backup & restore.':'Your maps and records live only on this phone. Make a backup: Log → Backup & restore.'),1500)}}}catch(e){toast('Storage unavailable: private browsing? Maps won\'t be saved.')}
-  syncStack();applyStack();drawPins();detectLidar()})();
+    if(stuff>=3&&Date.now()-last>30*864e5&&Date.now()-nag>7*864e5){ls.set('bkNag',Date.now());setTimeout(()=>toast(last?'It\'s been a month since your last backup. Finds log → Backup & restore.':'Your maps and records live only on this phone. Make a backup: Finds log → Backup & restore.'),1500)}}}catch(e){toast('Storage unavailable: private browsing? Maps won\'t be saved.')}
+  syncStack();applyStack();drawPins();detectLidar();
+  if(ls.get('skipHome',false))hideHome();else renderHome();if(!ls.get('toured',false)&&!ls.get('hunter',''))setTimeout(()=>{if(!$('#home').hidden)$('#homeTour').animate([{transform:'scale(1)'},{transform:'scale(1.04)'},{transform:'scale(1)'}],{duration:900,iterations:3})},1600)})();
 window.__og={fitAffine,map,cal:()=>[calImgMap,calLiveMap],inPoly,areaM2,tileUrls,countFor}; // test hook
 }
 </script>
