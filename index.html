@@ -1385,6 +1385,15 @@ const huntCats=fs=>{const c={};fs.forEach(f=>{const k=f.cat||'Unsorted';c[k]=(c[
 const kmTxt=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(2)+' km';
 const huntLine=h=>`${huntDate(h)} · ${hm(h.start)}${h.end-h.start>6e4?` to ${hm(h.end)}`:''}`;
 const huntStats=h=>[`${h.finds.length} find${h.finds.length===1?'':'s'}`,h.track?`${kmTxt(h.m)} walked`:'',h.track?`${Math.round((h.end-h.start)/6e4)} min`:''].filter(Boolean).join(' · ');
+// change a hunt's date: shift the track, its points and its finds by whole days, keeping their times of day
+async function moveHunt(h,day){if(!/^\d{4}-\d\d-\d\d$/.test(day))return toast('Pick a date first');
+  const from=new Date(dayKey(h.start)+'T12:00'),to=new Date(day+'T12:00'),dd=Math.round((to-from)/864e5);if(!dd)return renderLog();
+  const sh=t=>{if(t==null)return t;const d=new Date(t);d.setDate(d.getDate()+dd);return d.getTime()};
+  try{for(const f of h.finds){f.created=sh(f.created);await put('pins',f)}
+    if(h.track){const t=h.track;t.start=sh(t.start);t.end=sh(t.end);t.points=t.points.map(q=>q.length>2?[q[0],q[1],sh(q[2])]:q);await put('tracks',t)}
+    else{const names=ls.get('huntNames',{}),nid='d:'+day+'_0';if(names[h.id]){names[nid]=names[h.id];delete names[h.id];ls.set('huntNames',names)}openHuntId=nid}
+  }catch(e){toast('Could not change the date');return}
+  toast(`Hunt moved to ${new Date(day+'T12:00').toLocaleDateString([], {weekday:'short',month:'short',day:'numeric',year:'numeric'})}`);renderLog()}
 async function renameHunt(h){const n=prompt('Name this hunt, for example "Drayton" or "Smith farm, back field". The date stays with it.',h.name);if(n==null)return;const v=n.trim();
   if(h.track){h.track.name=v||undefined;await put('tracks',h.track)}
   else{const names=ls.get('huntNames',{});if(v)names[h.id]=v;else delete names[h.id];ls.set('huntNames',names)}renderLog()}
@@ -1394,10 +1403,12 @@ async function renderHunts(l){const hunts=await buildHunts(),q=logQ;
     const fs=h.finds.filter(f=>!q||[f.name,f.notes,f.cat,f.ident&&f.ident.name].join(' ').toLowerCase().includes(q)).sort((a,b)=>b.created-a.created);
     l.innerHTML=`<li class="hdet"><button class="ghost" id="hBack">◀ All hunts</button>
       <div class="hhead"><h3>${esc(h.name)}</h3><button class="ghost" id="hName">✎ Rename</button></div>
-      <small>${huntLine(h)}<br>${huntStats(h)}${h.finds.length?'<br>'+huntCats(h.finds):''}</small>
+      <small>${huntLine(h)} <button class="ghost" id="hDate" style="min-height:32px;padding:0 10px;font-size:13px;margin-left:4px">📅 Change date</button><span id="hDateBox"></span><br>${huntStats(h)}${h.finds.length?'<br>'+huntCats(h.finds):''}</small>
       <div class="row" style="margin-top:8px"><button class="primary" id="hMap">🗺 Show on the map</button>${h.track?'<button class="ghost danger" id="hDel">Delete track</button>':''}</div></li>`
       +(fs.length?fs.map(logRow).join(''):`<li class="empty">${h.finds.length?'No finds in this hunt match your search.':'No finds logged on this hunt.'}</li>`);
     bindRows(l);$('#hBack').onclick=()=>{openHuntId=null;renderLog()};$('#hName').onclick=()=>renameHunt(h);
+    $('#hDate').onclick=()=>{$('#hDate').hidden=true;$('#hDateBox').innerHTML=`<span class="row" style="margin:8px 0 4px;gap:8px"><input type="date" id="hDateIn" value="${dayKey(h.start)}" max="${dayKey(Date.now())}" style="flex:1;min-height:42px"><button class="primary" id="hDateOk" style="min-height:42px">Save date</button><button class="ghost" id="hDateNo" style="min-height:42px">Cancel</button></span><small style="display:block">Moves the whole hunt, its track and its ${h.finds.length} find${h.finds.length===1?'':'s'}, to the new date. Times of day stay the same.</small>`;
+      $('#hDateNo').onclick=()=>renderLog();$('#hDateOk').onclick=()=>moveHunt(h,$('#hDateIn').value)};
     $('#hMap').onclick=()=>{trackLines.clearLayers();if(h.track)L.polyline(h.track.points.map(q=>[q[0],q[1]]),{color:'#ff5a36',weight:4}).addTo(trackLines);closeSheets();map.fitBounds(L.latLngBounds(h.pts).pad(.25),{maxZoom:19})};
     const dl=$('#hDel');if(dl)dl.onclick=async()=>{if(dl.dataset.sure!=='1'){dl.dataset.sure='1';dl.textContent='Tap again: delete the track (finds stay)';setTimeout(()=>{dl.dataset.sure='';dl.textContent='Delete track'},3500);return}
       if(h.track.name&&h.finds.length){const names=ls.get('huntNames',{});names['d:'+dayKey(h.finds[0].created)+'_0']=h.track.name;ls.set('huntNames',names)}await del('tracks',h.track.id);openHuntId=null;trackLines.clearLayers();renderLog()};return}
