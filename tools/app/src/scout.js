@@ -131,6 +131,33 @@ Write the guide.`;
   return { report: r, usage };
 }
 
+// ---------- give leads Claude couldn't pin a position from places we know ----------
+// Exact: the lead's name contains a known place name. Approximate: its text mentions a known place nearby.
+async function anchorLeads(env, rep, lat, lng) {
+  const todo = (rep.leads || []).filter(l => l.lat == null && !l.checked);
+  if (!todo.length) return false;
+  const places = [];
+  try { const names = await data(env, 'atlas/names.json');
+    for (const [n, a, b] of names.names) if (n.length >= 4 && km(lat, lng, a, b) <= 15) places.push({ n, a, b }); } catch (e) {}
+  try { const idx = await data(env, 'atlas/osm/index.json'), ot = idx.types.map(t => t[0]);
+    const cy = Math.floor((lat + 90) * 2), cx = Math.floor((lng + 180) * 2);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const k = `${cy + dy}_${cx + dx}`; if (!idx.cells[k]) continue;
+      let rows; try { rows = await data(env, `atlas/osm/${k}.json`); } catch (e) { continue; }
+      for (const r of rows) if (r[0].length >= 6 && !/^(Road|Highway|Trail|Highway or county road|County or regional road)$/.test(ot[r[3]]) && km(lat, lng, r[1], r[2]) <= 15) places.push({ n: r[0], a: r[1], b: r[2] }); } } catch (e) {}
+  const low = s => ' ' + String(s).toLowerCase().replace(/[^a-z0-9']+/g, ' ') + ' ';
+  const find = (text, min) => { const t = low(text); let best = null;
+    for (const p of places) { if (p.n.length < min) continue; const n = low(p.n).trim(); if (t.includes(' ' + n + ' ') && (!best || p.n.length > best.n.length)) best = p; }
+    return best; };
+  for (const l of todo) {
+    l.checked = true;
+    let p = find(l.name, 4);
+    if (p) { l.lat = p.a; l.lng = p.b; continue; }
+    p = find(l.why, 6);
+    if (p) { l.lat = p.a; l.lng = p.b; l.approx = p.n; }
+  }
+  return true;
+}
+
 // ---------- the endpoint ----------
 export async function scout(req, env, cors) {
   if (req.method !== 'POST') return json({ error: 'method' }, 405, cors);
@@ -141,7 +168,11 @@ export async function scout(req, env, cors) {
   if (!BETA.has(who)) return json({ error: 'pro_required' }, 403, cors);
   const key = `scout/v1/${norm(q)}_${lat.toFixed(2)}_${lng.toFixed(2)}.json`;
   const saved = await env.MAPS.get(key);
-  if (saved && !b.refresh) return json({ ...(await saved.json()), saved: true }, 200, cors);
+  if (saved && !b.refresh) {
+    const o = await saved.json();
+    if (await anchorLeads(env, o.report, o.lat, o.lng)) await env.MAPS.put(key, JSON.stringify(o), { httpMetadata: { contentType: 'application/json' } });
+    return json({ ...o, saved: true }, 200, cors);
+  }
   if (!env.ANTHROPIC_API_KEY) return json({ error: 'not_set_up', message: 'Scout is not switched on yet.' }, 503, cors);
   // monthly limit on brand-new reports
   const month = new Date().toISOString().slice(0, 7), ukey = `scout/usage/${who.slice(0, 16)}-${month}`;
@@ -151,6 +182,7 @@ export async function scout(req, env, cors) {
   try {
     const g = await gather(env, lat, lng);
     const { report, usage } = await askClaude(env, q, lat, lng, g);
+    await anchorLeads(env, report, lat, lng);
     const out = { q, lat, lng, created: new Date().toISOString(), report, meta: { usage, candidates: g.cands.length } };
     await env.MAPS.put(key, JSON.stringify(out), { httpMetadata: { contentType: 'application/json' } });
     await env.MAPS.put(ukey, String(used + 1));

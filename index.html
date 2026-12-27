@@ -110,6 +110,9 @@ textarea{min-height:80px;resize:vertical}
 #scoutBody h3{margin:16px 0 6px}#scoutBody .sc-ov{font-size:16px;line-height:1.45;margin:4px 0 8px}#scoutBody ul{margin:4px 0;padding-left:20px;line-height:1.4}
 .lead{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}.lead b{font-size:16px}.lead .k{color:var(--dim);font-size:13px;margin-left:6px}.lead p{margin:4px 0;font-size:14px;line-height:1.4}.lead .perm{color:#ffd28a}.lead .row{margin-top:6px}
 .scnum{background:#ff5a36;color:#fff;border:2px solid #fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font:700 13px system-ui;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.sc-note{font-size:13px;color:var(--dim);margin:4px 0 0}
+#scoutBack{position:fixed;z-index:1001;top:calc(var(--st) + 66px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:2px;background:#ff5a36;color:#fff;border-radius:999px;box-shadow:0 2px 10px rgba(0,0,0,.45);padding:0;font:700 15px system-ui;max-width:calc(100vw - 40px)}
+#scoutBack[hidden]{display:none}#scoutBack button{flex:1 1 auto;min-width:0;color:#fff;background:none;border:0;min-height:44px;padding:0 14px;font:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#scoutBack .x2{flex:0 0 auto;overflow:visible;padding:0 14px 0 6px;font-size:18px;opacity:.85}
 .sc-fine{font-size:13px;color:var(--dim);margin-top:14px;line-height:1.4}
 .prolist{margin:4px 0 8px;padding-left:20px;line-height:1.45}.prolist li{margin:6px 0}button.pro{color:var(--acc);border-color:var(--acc)}
 .hold h4{margin:0 2px 6px;font:700 15px system-ui}.hold ul{margin:0 0 4px;padding:0 0 0 18px;font-size:14px;line-height:1.35}.hold ul small{color:var(--dim)}
@@ -327,6 +330,7 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
   </div>
 </section>
 
+<div id="scoutBack" hidden><button type="button" id="scoutBackGo">◀ Back to Scout</button><button type="button" class="x2" id="scoutBackX" aria-label="Hide Scout pins">✕</button></div>
 <section id="scoutSheet" class="sheet" aria-label="Scout">
   <header><h2>Scout</h2><button class="x" data-close>Done</button></header>
   <div class="body" id="scoutBody"></div>
@@ -1210,7 +1214,7 @@ let scoutPins=null;
 function openScout(r){if(!isPro()){openPro('Scout is part of Pro.');return}
   const q=r.name,lat=r.lat,lng=r.lng,body=$('#scoutBody');openSheet('#scoutSheet');
   const cache=ls.get('scouts',{}),hit=cache[scoutKey(q,lat,lng)];
-  if(hit){renderScout(hit);return}
+  if(hit&&!(navigator.onLine&&scoutCode()&&(hit.report.leads||[]).some(l=>l.lat==null&&!l.checked))){renderScout(hit);return}
   if(!scoutCode()){body.innerHTML=`<p class="note" style="margin-top:0">Enter your Pro code once to use Scout on this copy.</p><label for="scCode">Pro code</label><input id="scCode" type="text" placeholder="OG-XXXX-XXXX" autocapitalize="characters" autocomplete="off" spellcheck="false"><div class="row" style="margin-top:10px"><button class="primary" id="scGo">Save and scout</button></div>`;
     $('#scGo').onclick=()=>{const c=$('#scCode').value.toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^OG(.{4})(.{4})$/,'OG-$1-$2');if(!c)return;ls.set('scoutCode',c);openScout(r)};return}
   fetchScout(q,lat,lng,false)}
@@ -1225,23 +1229,28 @@ async function fetchScout(q,lat,lng,refresh){const body=$('#scoutBody');
     body.innerHTML=`<p class="note" style="margin-top:0">${esc(o.message||'Scout couldn\'t write a report just now. Try again shortly.')}</p>`;return}
   const cache=ls.get('scouts',{});cache[scoutKey(q,lat,lng)]=o;const ks=Object.keys(cache);if(ks.length>40)delete cache[ks[0]];ls.set('scouts',cache);
   renderScout(o)}
-function renderScout(o){const r=o.report,body=$('#scoutBody');
+let scoutLast=null;
+function renderScout(o){scoutLast=o;$('#scoutBack').hidden=true;const r=o.report,body=$('#scoutBody');
   const leads=r.leads||[];
   body.innerHTML=`<h3 style="margin-top:0;border:0;padding:0">${esc(r.title||o.q)}</h3><p class="sc-ov">${esc(r.overview||'')}</p>
     ${(r.history||[]).length?`<h3>History worth knowing</h3><ul>${r.history.map(h=>`<li>${esc(h)}</li>`).join('')}</ul>`:''}
     ${leads.length?`<h3>Places to research</h3>${leads.some(l=>l.lat)?'<div class="row"><button class="ghost" id="scAll">Show all on the map</button></div>':''}`:''}
     ${leads.map((l,i)=>`<div class="lead"><b>${l.lat?`${i+1}. `:''}${esc(l.name)}</b><span class="k">${esc(l.kind)}</span><p>${esc(l.why)}</p><p><small>Possible finds:</small> ${esc(l.finds)}</p><p class="perm">Ask first: ${esc(l.permission)}</p>
-      ${l.lat?`<div class="row"><button class="ghost" data-go="${i}">Show</button><button class="ghost" data-pin="${i}">📍 Save as lead</button></div>`:''}</div>`).join('')}
+      ${l.lat?`${l.approx?`<p class="sc-note">Pin is approximate: placed at ${esc(l.approx)}, which the text mentions. Use the old maps to find the exact spot.</p>`:''}<div class="row"><button class="ghost" data-go="${i}">Show</button><button class="ghost" data-pin="${i}">📍 Save as lead</button></div>`:`<p class="sc-note">No pin: this place isn't in OldGround's map data, so its location is only described above. Try the old topo maps to find it.</p>`}</div>`).join('')}
     ${(r.avoid||[]).length?`<h3>Leave these alone</h3><ul>${r.avoid.map(a=>`<li><b>${esc(a.name)}</b>: ${esc(a.reason)}</li>`).join('')}</ul>`:''}
     ${(r.tips||[]).length?`<h3>Tips</h3><ul>${r.tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}
     ${(r.sources||[]).length?`<h3>Sources</h3><ul>${r.sources.map(x=>`<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title||x.url)}</a></li>`).join('')}</ul>`:''}
     <p class="sc-fine">Written by AI from OldGround's open data and a web search${o.created?`, ${new Date(o.created).toLocaleDateString()}`:''}. It can be wrong: treat it as a starting point for research. Always get permission and follow the town's rules. Never dig in cemeteries, provincial parks, conservation areas or on archaeological sites; if you find signs of one, stop and report it.</p>
     <div class="row"><button class="ghost" id="scRefresh">Write a fresh report</button></div>`;
-  const pins=()=>{if(scoutPins)scoutPins.remove();scoutPins=L.layerGroup(leads.map((l,i)=>l.lat?L.marker([l.lat,l.lng],{icon:L.divIcon({className:'',html:`<div class="scnum">${i+1}</div>`,iconSize:[24,24],iconAnchor:[12,12]}),title:l.name}).on('click',()=>{openSheet('#scoutSheet');const el=body.querySelectorAll('.lead')[i];el&&el.scrollIntoView({block:'center'})}):null).filter(Boolean)).addTo(map)};
+  const back=()=>{$('#scoutBackGo').textContent=`◀ Back to Scout: ${o.q}`;$('#scoutBack').hidden=false};
+  const pins=()=>{back();if(scoutPins)scoutPins.remove();scoutPins=L.layerGroup(leads.map((l,i)=>l.lat?L.marker([l.lat,l.lng],{icon:L.divIcon({className:'',html:`<div class="scnum">${i+1}</div>`,iconSize:[24,24],iconAnchor:[12,12]}),title:l.name}).on('click',()=>{$('#scoutBack').hidden=true;openSheet('#scoutSheet');const el=body.querySelectorAll('.lead')[i];el&&el.scrollIntoView({block:'center'})}):null).filter(Boolean)).addTo(map)};
   const all=$('#scAll');if(all)all.onclick=()=>{pins();const pts=leads.filter(l=>l.lat).map(l=>[l.lat,l.lng]);map.fitBounds(L.latLngBounds(pts).pad(.25),{maxZoom:15});closeSheets()};
   body.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const l=leads[+b.dataset.go];pins();map.setView([l.lat,l.lng],16);closeSheets()});
-  body.querySelectorAll('[data-pin]').forEach(b=>b.onclick=()=>{const l=leads[+b.dataset.pin];closeSheets();openPin({id:uid(),lat:l.lat,lng:l.lng,acc:null,picked:true,type:'lead',mapId:focusMapId(),name:l.name,notes:`From Scout (${r.title||o.q}): ${l.why}\nAsk first: ${l.permission}`})});
+  body.querySelectorAll('[data-pin]').forEach(b=>b.onclick=()=>{const l=leads[+b.dataset.pin];pins();closeSheets();openPin({id:uid(),lat:l.lat,lng:l.lng,acc:null,picked:true,type:'lead',mapId:focusMapId(),name:l.name,notes:`From Scout (${r.title||o.q}): ${l.why}\nAsk first: ${l.permission}`})});
   $('#scRefresh').onclick=()=>fetchScout(o.q,o.lat,o.lng,true)}
+
+$('#scoutBackGo').onclick=()=>{if(!scoutLast)return;$('#scoutBack').hidden=true;openSheet('#scoutSheet')};
+$('#scoutBackX').onclick=()=>{$('#scoutBack').hidden=true;if(scoutPins){scoutPins.remove();scoutPins=null}};
 
 // free plan: a dashed outline shows the sample area whenever a Pro layer is on
 let freeBox=null;function freeOutline(){if(isPro())return;const on=stack.some(e=>e.vis&&(e.id==='lidar'||e.id==='shade'||isTopo(e.id)||(isPhoto(e.id)&&e.id!=='ph2025')));
@@ -1377,8 +1386,8 @@ window.addEventListener('offline',()=>{toast(baseKey==='street'?'No signal. Swit
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 /* ---------- Sheets ---------- */
-function openSheet(s){closeSheets();$(s).classList.add('open')}
-function closeSheets(){$$('.sheet.open').forEach(s=>s.classList.remove('open'))}
+function openSheet(s){closeSheets();$(s).classList.add('open');if(s==='#scoutSheet')$('#scoutBack').hidden=true}
+function closeSheets(){$$('.sheet.open').forEach(s=>s.classList.remove('open'));try{if(scoutPins&&scoutLast)$('#scoutBack').hidden=false}catch(e){}}
 $$('[data-close]').forEach(b=>b.onclick=closeSheets);
 $('#mapsBtn').onclick=()=>{renderStack();renderMapList();renderAreas();renderEstimate();renderStorage();openSheet('#mapsSheet')};
 $('#logBtn').onclick=()=>{renderLog();openSheet('#logSheet')};
