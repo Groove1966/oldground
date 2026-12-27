@@ -1,4 +1,5 @@
-// OldGround app server: serves the app's files from the R2 bucket oldground-app.
+// OldGround app server: serves the app's files from the R2 bucket oldground-app, and the Scout helper at /api/scout.
+import { scout } from './scout.js';
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8',
   json: 'application/json; charset=utf-8', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', webp: 'image/webp',
   ico: 'image/x-icon', txt: 'text/plain; charset=utf-8', webmanifest: 'application/manifest+json' };
@@ -7,8 +8,15 @@ const FRESH = new Set(['index.html', 'sw.js', 'manifest.json', 'topos.json', 'gu
 
 export default {
   async fetch(req, env) {
-    if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('method', { status: 405 });
     const url = new URL(req.url);
+    if (url.pathname === '/api/scout') {
+      // the personal edition (GitHub address) calls Scout from another address
+      const origin = req.headers.get('Origin') || '';
+      const cors = /^https:\/\/groove1966\.github\.io$/.test(origin) ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Vary': 'Origin' } : {};
+      if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+      return scout(req, env, cors);
+    }
+    if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('method', { status: 405 });
     let key = decodeURIComponent(url.pathname.slice(1));
     if (key === '' || key.endsWith('/')) key += 'index.html';
     if (key.includes('..')) return new Response('not found', { status: 404 });

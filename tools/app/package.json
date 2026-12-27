@@ -1,0 +1,13 @@
+{
+  "name": "oldground-app-worker",
+  "version": "1.0.0",
+  "description": "OldGround app server and Scout",
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0"
+  },
+  "type": "module",
+  "private": true
+}

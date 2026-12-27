@@ -105,6 +105,12 @@ textarea{min-height:80px;resize:vertical}
 .hist-img{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;user-select:none;max-width:none!important;image-rendering:auto}
 .olbl{background:none;border:0}.olbl span{display:block;transform:translate(-50%,-50%);white-space:nowrap;font:600 11px/1.15 system-ui;color:#3b2a12;text-shadow:0 0 3px #fff8e6,0 0 3px #fff8e6,0 0 2px #fff8e6;text-align:center;pointer-events:none}
 .olbl small{display:block;font-weight:500;font-size:9px;color:#6b5634}
+@keyframes scpulse{0%,100%{opacity:.35}50%{opacity:1}}
+.results li.srow{display:flex;gap:6px;align-items:center}.results li.srow>button[data-i]{flex:1 1 auto;width:auto;min-width:0}.results li.srow>button.scoutb{flex:0 0 auto;width:auto;min-height:40px;text-align:center;border-radius:10px;padding:0 12px;background:rgba(255,90,54,.16);color:var(--ink);font-weight:700;font-size:14px;white-space:nowrap}
+#scoutBody h3{margin:16px 0 6px}#scoutBody .sc-ov{font-size:16px;line-height:1.45;margin:4px 0 8px}#scoutBody ul{margin:4px 0;padding-left:20px;line-height:1.4}
+.lead{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}.lead b{font-size:16px}.lead .k{color:var(--dim);font-size:13px;margin-left:6px}.lead p{margin:4px 0;font-size:14px;line-height:1.4}.lead .perm{color:#ffd28a}.lead .row{margin-top:6px}
+.scnum{background:#ff5a36;color:#fff;border:2px solid #fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font:700 13px system-ui;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.sc-fine{font-size:13px;color:var(--dim);margin-top:14px;line-height:1.4}
 .prolist{margin:4px 0 8px;padding-left:20px;line-height:1.45}.prolist li{margin:6px 0}button.pro{color:var(--acc);border-color:var(--acc)}
 .hold h4{margin:0 2px 6px;font:700 15px system-ui}.hold ul{margin:0 0 4px;padding:0 0 0 18px;font-size:14px;line-height:1.35}.hold ul small{color:var(--dim)}
 .hold .lotsrc{font-size:11px;color:var(--dim);margin:6px 2px 0}
@@ -321,6 +327,11 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
   </div>
 </section>
 
+<section id="scoutSheet" class="sheet" aria-label="Scout">
+  <header><h2>Scout</h2><button class="x" data-close>Done</button></header>
+  <div class="body" id="scoutBody"></div>
+</section>
+
 <section id="proSheet" class="sheet" aria-label="OldGround Pro">
   <header><h2>OldGround Pro</h2><button class="x" data-close>Done</button></header>
   <div class="body">
@@ -329,6 +340,7 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
       <li><b>Every ready-made topo map</b> across southern Ontario, 1906 to the 1970s, with swipe between years</li>
       <li><b>LiDAR and terrain shade everywhere</b>, not just the sample area</li>
       <li><b>Offline areas</b>, so the maps work with no signal</li>
+      <li><b>Scout</b>: tap 🔍 Scout beside any town in search for a research guide to its parks, schools, fairgrounds and vanished hamlets</li>
       <li><b>Lot and concession search</b>: type “lot 12 con 7 Garafraxa”</li>
       <li><b>Unlimited old maps of your own</b>, lined up on today's map</li>
     </ul>
@@ -570,10 +582,11 @@ function attachSearch(form,list,getMap,after){const input=form.querySelector('in
   form.onsubmit=async e=>{e.preventDefault();const q=input.value.trim();if(!q)return;input.blur();const m=getMap();
     list.hidden=false;list.innerHTML='<li class="empty">Searching…</li>';
     try{const rs=await geosearch(q,m);
-      list.innerHTML=rs.length?rs.map((r,i)=>r.miss?`<li class="empty">${esc(r.sub)}</li>`:r.pro?`<li><button type="button" data-pro><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></button></li>`:`<li><button type="button" data-i="${i}"><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></button></li>`).join('')
+      list.innerHTML=rs.length?rs.map((r,i)=>r.miss?`<li class="empty">${esc(r.sub)}</li>`:r.pro?`<li><button type="button" data-pro><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></button></li>`:`<li${m===map&&!r.bbLot&&r.sub!=='Coordinates'?' class="srow"':''}><button type="button" data-i="${i}"><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></button>${m===map&&!r.bbLot&&r.sub!=='Coordinates'?`<button type="button" class="scoutb" data-s="${i}" aria-label="Scout ${esc(r.name)} for detecting spots">🔍 Scout</button>`:''}</li>`).join('')
         :`<li class="empty">No place called “${esc(q)}” in your zone. Try part of the name, a township, “lot 12 con 7 Garafraxa”, or coordinates like 43.83, -80.25.</li>`;
       list.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{list.hidden=true;goTo(m,rs[+b.dataset.i]);after&&after()});
       list.querySelectorAll('button[data-pro]').forEach(b=>b.onclick=()=>{list.hidden=true;after&&after();openPro('Lot and concession search is part of Pro.')});
+      list.querySelectorAll('button[data-s]').forEach(b=>b.onclick=()=>{list.hidden=true;const r=rs[+b.dataset.s];goTo(m,r);after&&after();openScout(r)});
       if(rs.length===1&&rs[0].sub==='Coordinates'){list.hidden=true;goTo(m,rs[0]);after&&after()}}
     catch(err){list.innerHTML=`<li class="empty">${navigator.onLine?'Search couldn\'t load its place list. Try again in a moment.':'This township\'s lots aren\'t saved on the phone yet. Search it once with signal. Place names and coordinates work offline.'}</li>`}};
   input.addEventListener('input',()=>{if(!input.value)list.hidden=true})}
@@ -1183,12 +1196,53 @@ function openPro(msg){$('#proMsg').textContent=msg||'Pro is the full field kit f
   $('#proState').innerHTML=PERSONAL?'<p class="note"><b>Personal edition:</b> everything is unlocked on this copy.</p>':isPro()?'<p class="note"><b>Pro is unlocked on this phone</b> (beta). Thanks for testing!</p>':'';
   $('#betaBox').hidden=isPro();openSheet('#proSheet')}
 $('#betaGo').onclick=async()=>{const c=$('#betaCode').value.toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^OG(.{4})(.{4})$/,'OG-$1-$2');
-  if(BETA.includes(await sha256('oldground-beta:'+c))){ls.set('pro',{ok:true,via:'beta',at:Date.now()});toast('Pro unlocked. Welcome to the beta!');setTimeout(()=>location.reload(),1200)}
+  if(BETA.includes(await sha256('oldground-beta:'+c))){ls.set('pro',{ok:true,via:'beta',code:c,at:Date.now()});toast('Pro unlocked. Welcome to the beta!');setTimeout(()=>location.reload(),1200)}
   else toast('That code doesn\'t match. Check the letters and try again.')};
 const planBtn=$('#planBtn');planBtn.textContent=PERSONAL?'Personal edition · everything unlocked':isPro()?'OldGround Pro (beta)':'Free plan · See what Pro adds';planBtn.onclick=()=>openPro();
 if(!PERSONAL){$$('#baseSeg [data-b=sat],#baseSeg [data-b=topo]').forEach(b=>b.hidden=true);$('#baseSeg [data-b=photo]').textContent='Photo';
   const lsg=$('#lSeg');lsg.querySelector('[data-l=sat]').textContent='Map only';lsg.querySelector('[data-l=lidar]').textContent='+ LiDAR and shade';lsg.querySelectorAll('[data-l=both],[data-l=all]').forEach(b=>b.hidden=true);
   $('#offIntro').textContent='Frame the area you\'ll hunt on screen, then save it here so the map works with no signal. The street map always comes along, ready-made topo maps you\'ve added come too, and you can add LiDAR and shade. Ontario air photos can\'t be saved for offline yet.'}
+/* ---------- Scout: an AI research guide for a town (Pro). Written on our server by Claude from OldGround's open data + web search. ---------- */
+const SCOUT_API=PERSONAL?'https://app.oldground.workers.dev/api/scout':'api/scout';
+const scoutCode=()=>((ls.get('pro',null)||{}).code)||ls.get('scoutCode','');
+const scoutKey=(q,lat,lng)=>`${String(q).toLowerCase().trim()}|${lat.toFixed(2)}|${lng.toFixed(2)}`;
+let scoutPins=null;
+function openScout(r){if(!isPro()){openPro('Scout is part of Pro.');return}
+  const q=r.name,lat=r.lat,lng=r.lng,body=$('#scoutBody');openSheet('#scoutSheet');
+  const cache=ls.get('scouts',{}),hit=cache[scoutKey(q,lat,lng)];
+  if(hit){renderScout(hit);return}
+  if(!scoutCode()){body.innerHTML=`<p class="note" style="margin-top:0">Enter your Pro code once to use Scout on this copy.</p><label for="scCode">Pro code</label><input id="scCode" type="text" placeholder="OG-XXXX-XXXX" autocapitalize="characters" autocomplete="off" spellcheck="false"><div class="row" style="margin-top:10px"><button class="primary" id="scGo">Save and scout</button></div>`;
+    $('#scGo').onclick=()=>{const c=$('#scCode').value.toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^OG(.{4})(.{4})$/,'OG-$1-$2');if(!c)return;ls.set('scoutCode',c);openScout(r)};return}
+  fetchScout(q,lat,lng,false)}
+async function fetchScout(q,lat,lng,refresh){const body=$('#scoutBody');
+  body.innerHTML=`<p class="sc-ov" style="margin-top:0"><b>Scouting ${esc(q)}…</b></p><p class="note">Reading OldGround's place names and map data for the area, and looking up its history. This usually takes under a minute.</p><div class="bar2"><i style="width:100%;animation:scpulse 1.4s ease-in-out infinite"></i></div>`;
+  if(!navigator.onLine){body.innerHTML='<p class="note" style="margin-top:0">Scout needs a connection. Reports you\'ve opened before still work offline.</p>';return}
+  let res,o;
+  try{res=await fetch(SCOUT_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,lat,lng,code:scoutCode(),refresh})});o=await res.json()}
+  catch(e){body.innerHTML='<p class="note" style="margin-top:0">Scout couldn\'t be reached. Check your signal and try again.</p>';return}
+  if(!res.ok){
+    if(o.error==='pro_required'){ls.set('scoutCode','');body.innerHTML='<p class="note" style="margin-top:0">That Pro code wasn\'t accepted. Close this and tap Scout again to re-enter it.</p>';return}
+    body.innerHTML=`<p class="note" style="margin-top:0">${esc(o.message||'Scout couldn\'t write a report just now. Try again shortly.')}</p>`;return}
+  const cache=ls.get('scouts',{});cache[scoutKey(q,lat,lng)]=o;const ks=Object.keys(cache);if(ks.length>40)delete cache[ks[0]];ls.set('scouts',cache);
+  renderScout(o)}
+function renderScout(o){const r=o.report,body=$('#scoutBody');
+  const leads=r.leads||[];
+  body.innerHTML=`<h3 style="margin-top:0;border:0;padding:0">${esc(r.title||o.q)}</h3><p class="sc-ov">${esc(r.overview||'')}</p>
+    ${(r.history||[]).length?`<h3>History worth knowing</h3><ul>${r.history.map(h=>`<li>${esc(h)}</li>`).join('')}</ul>`:''}
+    ${leads.length?`<h3>Places to research</h3>${leads.some(l=>l.lat)?'<div class="row"><button class="ghost" id="scAll">Show all on the map</button></div>':''}`:''}
+    ${leads.map((l,i)=>`<div class="lead"><b>${l.lat?`${i+1}. `:''}${esc(l.name)}</b><span class="k">${esc(l.kind)}</span><p>${esc(l.why)}</p><p><small>Possible finds:</small> ${esc(l.finds)}</p><p class="perm">Ask first: ${esc(l.permission)}</p>
+      ${l.lat?`<div class="row"><button class="ghost" data-go="${i}">Show</button><button class="ghost" data-pin="${i}">📍 Save as lead</button></div>`:''}</div>`).join('')}
+    ${(r.avoid||[]).length?`<h3>Leave these alone</h3><ul>${r.avoid.map(a=>`<li><b>${esc(a.name)}</b>: ${esc(a.reason)}</li>`).join('')}</ul>`:''}
+    ${(r.tips||[]).length?`<h3>Tips</h3><ul>${r.tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}
+    ${(r.sources||[]).length?`<h3>Sources</h3><ul>${r.sources.map(x=>`<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title||x.url)}</a></li>`).join('')}</ul>`:''}
+    <p class="sc-fine">Written by AI from OldGround's open data and a web search${o.created?`, ${new Date(o.created).toLocaleDateString()}`:''}. It can be wrong: treat it as a starting point for research. Always get permission and follow the town's rules. Never dig in cemeteries, provincial parks, conservation areas or on archaeological sites; if you find signs of one, stop and report it.</p>
+    <div class="row"><button class="ghost" id="scRefresh">Write a fresh report</button></div>`;
+  const pins=()=>{if(scoutPins)scoutPins.remove();scoutPins=L.layerGroup(leads.map((l,i)=>l.lat?L.marker([l.lat,l.lng],{icon:L.divIcon({className:'',html:`<div class="scnum">${i+1}</div>`,iconSize:[24,24],iconAnchor:[12,12]}),title:l.name}).on('click',()=>{openSheet('#scoutSheet');const el=body.querySelectorAll('.lead')[i];el&&el.scrollIntoView({block:'center'})}):null).filter(Boolean)).addTo(map)};
+  const all=$('#scAll');if(all)all.onclick=()=>{pins();const pts=leads.filter(l=>l.lat).map(l=>[l.lat,l.lng]);map.fitBounds(L.latLngBounds(pts).pad(.25),{maxZoom:15});closeSheets()};
+  body.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const l=leads[+b.dataset.go];pins();map.setView([l.lat,l.lng],16);closeSheets()});
+  body.querySelectorAll('[data-pin]').forEach(b=>b.onclick=()=>{const l=leads[+b.dataset.pin];closeSheets();openPin({id:uid(),lat:l.lat,lng:l.lng,acc:null,picked:true,type:'lead',mapId:focusMapId(),name:l.name,notes:`From Scout (${r.title||o.q}): ${l.why}\nAsk first: ${l.permission}`})});
+  $('#scRefresh').onclick=()=>fetchScout(o.q,o.lat,o.lng,true)}
+
 // free plan: a dashed outline shows the sample area whenever a Pro layer is on
 let freeBox=null;function freeOutline(){if(isPro())return;const on=stack.some(e=>e.vis&&(e.id==='lidar'||e.id==='shade'||isTopo(e.id)||(isPhoto(e.id)&&e.id!=='ph2025')));
   if(on&&!freeBox)freeBox=L.rectangle(FREE_AREA,{color:'#ff5a36',weight:1.5,dashArray:'6 6',fill:false,interactive:false}).addTo(map);else if(!on&&freeBox){freeBox.remove();freeBox=null}}
