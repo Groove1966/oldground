@@ -275,6 +275,9 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
     <div class="row"><button class="primary" id="addMapBtn">+ Add a map from Photos or Files</button></div>
     <input id="mapFile" type="file" accept="image/*" hidden>
     <ul class="list" id="mapList"></ul>
+    <h3>Older air photos</h3>
+    <p class="note" style="margin-top:0">Archives and libraries hold air photos back to the 1920s. See which ones cover the spot you're looking at.</p>
+    <div class="row"><button class="ghost" id="oldPhotosBtn">🛩 Older air photos for this spot</button></div>
     <label>Modern base map (always at the bottom)</label>
     <div class="seg" id="baseSeg"><button data-b="sat" aria-pressed="true">Satellite</button><button data-b="street" aria-pressed="false">Map</button><button data-b="topo" aria-pressed="false">Topo</button><button data-b="photo" aria-pressed="false">Ontario photo</button></div>
     <label>My 3-hour hunting zone outline</label>
@@ -296,6 +299,11 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
     <ul class="list" id="areaList"></ul>
     <p class="note" id="storeNote"></p>
   </div>
+</section>
+
+<section id="oldSheet" class="sheet" aria-label="Older air photos">
+  <header><h2>Older air photos</h2><button class="x" data-close>Done</button></header>
+  <div class="body" id="oldBody"></div>
 </section>
 
 <!-- Pin sheet -->
@@ -1398,6 +1406,27 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 function openSheet(s){closeSheets();$(s).classList.add('open');if(s==='#scoutSheet')$('#scoutBack').hidden=true}
 function closeSheets(){$$('.sheet.open').forEach(s=>s.classList.remove('open'));try{if(scoutPins&&scoutLast)$('#scoutBack').hidden=false}catch(e){}}
 $$('[data-close]').forEach(b=>b.onclick=closeSheets);
+// ---------- older air photos: which archives cover the spot on screen (links only; nothing is copied into OldGround) ----------
+const OLD_PHOTOS=[
+  {box:[43.05,-80.25,43.45,-79.60],name:'McMaster University Library: Hamilton area',years:'1919 onward',what:'About 18,000 photos of the Hamilton area. Photos old enough to be out of copyright can be viewed online; the rest are in the map collection.',url:'https://library.mcmaster.ca/collections/aerial-photos'},
+  {box:[42.60,-81.90,43.40,-80.80],name:'Western Libraries: London and area',years:'1922 to 2001',what:'Over 8,000 free scans of London and the surrounding counties, some already lined up on a map. Use the Air Photo Collection App.',url:'https://www.lib.uwo.ca/madgic/airphotos.html'},
+  {box:[42.80,-79.80,43.35,-78.90],name:'Brock University: Niagara Air Photo Index',years:'1921 to 2020',what:'Over 10,000 Niagara photos in an online map, plus whole-region mosaics for 1934, 1954, 1965 and 1972.',url:'https://niagaraopendata.ca/dataset/niagara-air-photo-index'},
+  {box:[43.25,-80.95,43.75,-80.00],name:'University of Waterloo: Waterloo Region and Guelph',years:'1930, 1945 to 47, 1955, 1963, 1966',what:'Scanned photos of Kitchener-Waterloo, Cambridge and Guelph, including 1930, free to download.',url:'https://uwaterloo.ca/lib-geospatial/scanned-historical-air-photos-ontario'},
+  {all:true,name:'University of Toronto: 1954 southern Ontario',years:'1954',what:'Every farm and village in southern Ontario in 1954, scanned and lined up. Coming to OldGround as a layer once the library confirms we can use it.',url:'https://maps.library.utoronto.ca/data/on/AP_1954/index.html'},
+  {all:true,name:'University of Toronto Map & Data Library: air photo sets',years:'Various years',what:'The library\'s guide to its Ontario air photo collections, by region and year.',url:'https://mdl.library.utoronto.ca/node/63'},
+  {all:true,name:'National Air Photo Library (Natural Resources Canada)',years:'1920s onward',what:'Canada\'s federal archive of about 6 million photos. Search by area in the EODMS website, then order scans. Expect delays; these are single photos you line up yourself.',url:'https://natural-resources.canada.ca/maps-tools-publications/satellite-elevation-air-photos/air-photos-library/national-air-photo-library'},
+  {all:true,name:'Archives of Ontario',years:'1919 to 1920 (angled views), 1946 onward',what:'Early angled photos and the provincial forest survey photos. Find flight lines on their map, then order copies or visit the reading room.',url:'https://www.archives.gov.on.ca/?p=5239'}];
+function openOldPhotos(){const c=map.getCenter(),la=c.lat,ln=c.lng,inBox=b=>la>=b[0]&&la<=b[2]&&ln>=b[1]&&ln<=b[3];
+  const local=OLD_PHOTOS.filter(o=>o.box&&inBox(o.box)),wide=OLD_PHOTOS.filter(o=>o.all),coord=`${la.toFixed(5)}, ${ln.toFixed(5)}`;
+  const item=o=>`<li><a href="${esc(o.url)}" target="_blank" rel="noopener" style="display:block;padding:12px 14px;text-decoration:none;color:inherit"><b>${esc(o.name)}</b><small style="display:block">${esc(o.years)}</small><small style="display:block;margin-top:4px">${esc(o.what)}</small></a></li>`;
+  $('#oldBody').innerHTML=`<p class="note" style="margin-top:0">For the spot in the middle of your map: <b>${coord}</b></p>
+    <div class="row"><button class="ghost" id="oldCopy">Copy these coordinates</button></div>
+    ${local.length?`<h3>Local collections for this area</h3><ul class="list">${local.map(item).join('')}</ul>`:''}
+    <h3>${local.length?'Province-wide and national':'Collections that cover this spot'}</h3><ul class="list">${wide.map(item).join('')}</ul>
+    <p class="note">These open the archive's own website. Most let you search by place or map, so paste the coordinates or the nearest town. Found a good photo? Save it, then use <b>+ Add a map from Photos or Files</b> to line it up over today's map. Check each archive's terms before sharing copies.</p>`;
+  $('#oldCopy').onclick=async()=>{try{await navigator.clipboard.writeText(coord);$('#oldCopy').textContent='Copied ✓'}catch(e){$('#oldCopy').textContent=coord}};
+  openSheet('#oldSheet')}
+$('#oldPhotosBtn').onclick=openOldPhotos;
 $('#mapsBtn').onclick=()=>{renderStack();renderMapList();renderAreas();renderEstimate();renderStorage();openSheet('#mapsSheet')};
 $('#logBtn').onclick=()=>{renderLog();openSheet('#logSheet')};
 map.on('click',()=>$$('#mapsSheet.open,#logSheet.open,#landSheet.open,#guideSheet.open').forEach(s=>s.classList.remove('open')));
