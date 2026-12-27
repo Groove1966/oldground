@@ -44,25 +44,43 @@ def border(path):
 def prep(c):
     out = f'{W}/crop/{c}.tif'
     if os.path.exists(out): return out
-    l, t, r, b, w, h = border(f'{W}/raw/{c}.jpg')
-    if r - l < w * .6 or b - t < h * .6: l, t, r, b = int(w * .03), int(h * .03), int(w * .97), int(h * .97)   # odd frame: plain trim
-    run('gdal_translate', '-q', '-of', 'GTiff', '-a_srs', SRS, '-b', '1', '-srcwin', str(l), str(t), str(r - l), str(b - t),
-        '-co', 'COMPRESS=DEFLATE', '-co', 'TILED=YES', f'{W}/raw/{c}.jpg', out + '.part')
+    jp2 = f'{W}/raw/{c}.jp2'
+    if os.path.exists(jp2):   # U of T's rectified copy: grey 0-255, 256 = outside the photo; already in NAD83 UTM (zone 17 or 18)
+        png = f'{W}/tmp/{c}.png'
+        run('gdal_translate', '-q', '-of', 'PNG', '-b', '1', '-ot', 'Byte', jp2, png)
+        l, t, r, b, w, h = border(png); os.remove(png)
+        if r - l < w * .6 or b - t < h * .6: l, t, r, b = int(w * .03), int(h * .03), int(w * .97), int(h * .97)
+        vrt = f'{W}/tmp/{c}.vrt'; u16 = f'{W}/tmp/{c}.u16.tif'
+        run('gdal_translate', '-q', '-of', 'VRT', '-b', '1', '-a_nodata', '256', '-srcwin', str(l), str(t), str(r - l), str(b - t), jp2, vrt)
+        run('gdalwarp', '-q', '-overwrite', '-of', 'GTiff', '-t_srs', SRS, '-r', 'cubic', '-srcnodata', '256', '-dstnodata', '0', vrt, u16)
+        run('gdal_translate', '-q', '-of', 'GTiff', '-ot', 'Byte', '-a_nodata', '0', '-co', 'COMPRESS=DEFLATE', '-co', 'TILED=YES', u16, out + '.part')
+        os.remove(vrt); os.remove(u16)
+    else:
+        l, t, r, b, w, h = border(f'{W}/raw/{c}.jpg')
+        if r - l < w * .6 or b - t < h * .6: l, t, r, b = int(w * .03), int(h * .03), int(w * .97), int(h * .97)   # odd frame: plain trim
+        # 0 is kept for "no photo": photo values become 1..255
+        run('gdal_translate', '-q', '-of', 'GTiff', '-a_srs', SRS, '-b', '1', '-scale', '0', '255', '1', '255', '-a_nodata', '0',
+            '-srcwin', str(l), str(t), str(r - l), str(b - t), '-co', 'COMPRESS=DEFLATE', '-co', 'TILED=YES', f'{W}/raw/{c}.jpg', out + '.part')
     os.replace(out + '.part', out)
     if os.path.exists(out + '.part.msk'): os.remove(out + '.part.msk')
     return out
 
 def footprint(c):
-    """Web Mercator bbox of a sheet from its world file."""
-    px, _, _, py, x0, y0 = map(float, open(f'{W}/raw/{c}.jgw').read().split())
-    w, h = Image.open(f'{W}/raw/{c}.jpg').size
+    """Web Mercator bbox of a sheet from its world file (or, for a JPEG 2000 sheet, its placed crop)."""
+    if os.path.exists(f'{W}/raw/{c}.jp2'):
+        info = json.loads(subprocess.run(['gdalinfo', '-json', prep(c)], capture_output=True, text=True, check=True).stdout)
+        cc = info['cornerCoordinates']; x0, y0 = cc['upperLeft']; x1, y1 = cc['lowerRight']
+        px, py, w, h = (x1 - x0) / 1000, (y1 - y0) / 1000, 1000, 1000
+    else:
+        px, _, _, py, x0, y0 = map(float, open(f'{W}/raw/{c}.jgw').read().split())
+        w, h = Image.open(f'{W}/raw/{c}.jpg').size
     pts = '\n'.join(f'{x} {y}' for x, y in ((x0, y0), (x0 + px * w, y0), (x0, y0 + py * h), (x0 + px * w, y0 + py * h)))
     o = subprocess.run(['gdaltransform', '-s_srs', SRS, '-t_srs', 'EPSG:3857'], input=pts, capture_output=True, text=True, check=True).stdout.split('\n')
     xs, ys = zip(*[tuple(map(float, l.split()[:2])) for l in o if l.strip()])
     return min(xs), min(ys), max(xs), max(ys)
 
 fp_f = f'{W}/footprints.json'; fps = json.load(open(fp_f)) if os.path.exists(fp_f) else {}
-have = [c for c in codes if os.path.exists(f'{W}/raw/{c}.jgw') and os.path.exists(f'{W}/raw/{c}.jpg')]
+have = [c for c in codes if (os.path.exists(f'{W}/raw/{c}.jgw') and os.path.exists(f'{W}/raw/{c}.jpg')) or os.path.exists(f'{W}/raw/{c}.jp2')]
 for c in have:
     if c not in fps: fps[c] = footprint(c)
 json.dump(fps, open(fp_f, 'w'))
@@ -114,7 +132,7 @@ def render_cell(cl, sheets):
     x0 = cl[0] * TS - R; y1 = R - cl[1] * TS
     srcs = [prep(c) for c in sorted(sheets)]
     vrt = f'{W}/tmp/c.vrt'; tif = f'{W}/tmp/c.tif'; png = f'{W}/tmp/c.png'
-    run('gdalbuildvrt', '-q', '-overwrite', vrt, *srcs)
+    run('gdalbuildvrt', '-q', '-overwrite', '-srcnodata', '0', vrt, *srcs)
     run('gdalwarp', '-q', '-overwrite', '-t_srs', 'EPSG:3857', '-te', str(x0), str(y1 - TS), str(x0 + TS), str(y1),
         '-ts', str(CELL), str(CELL), '-r', 'cubic', '-dstalpha', '-multi', '-wo', 'NUM_THREADS=ALL_CPUS', vrt, tif)
     run('gdal_translate', '-q', '-of', 'PNG', tif, png)

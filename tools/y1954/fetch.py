@@ -8,12 +8,21 @@ codes = json.load(open(f'{W}/codes.json'))
 d = lambda c: math.hypot(int(c[:3]) / 10 + .05 - HOME[0], (int(c[4:]) / 10 + .05 - abs(HOME[1])) * .72)
 for c in sorted(codes, key=d):
     jpg, jgw = f'{W}/raw/{c}.jpg', f'{W}/raw/{c}.jgw'
-    if (os.path.exists(jgw) and os.path.exists(jpg)) or os.path.exists(f'{W}/raw/{c}.missing'): continue
+    jp2 = f'{W}/raw/{c}.jp2'   # some sheets have no world file: U of T's rectified JPEG 2000 copy (NAD83 UTM, georeferenced) is used instead
+    if ((os.path.exists(jgw) and os.path.exists(jpg)) or os.path.exists(jp2)) or os.path.exists(f'{W}/raw/{c}.missing'): continue
+    files = (('jgw', jgw), ('jpg', jpg))
+    try:
+        urllib.request.urlopen(B + c + '.jgw', timeout=180).read()
+    except urllib.error.HTTPError as e:
+        if e.code == 300: files = (('jp2.aux.xml', jp2 + '.aux.xml'), ('jp2', jp2))
+    except Exception:
+        pass
     for tries in range(4):
         try:
-            for ext, out in (('jgw', jgw), ('jpg', jpg)):
+            for ext, out in files:
                 data = urllib.request.urlopen(B + c + '.' + ext, timeout=180).read()
                 if ext == 'jpg' and data[:2] != b'\xff\xd8': raise ValueError('not a jpeg')
+                if ext == 'jp2' and data[4:8] != b'jP  ': raise ValueError('not a jpeg 2000')
                 open(out + '.part', 'wb').write(data); os.replace(out + '.part', out)
             print(c, 'ok', flush=True); break
         except urllib.error.HTTPError as e:
