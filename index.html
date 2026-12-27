@@ -238,6 +238,13 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
 #swipe .tag.l{transform:translateX(calc(-100% - 10px))}#swipe .tag.r{transform:translateX(10px)}
 @media (prefers-reduced-motion:reduce){.sheet{transition:none}}
 
+/* ---------- Full-screen photo viewer ---------- */
+#viewer{position:fixed;inset:0;z-index:6000;background:#000;touch-action:none;overflow:hidden}
+#viewer[hidden]{display:none}
+#viewer img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;will-change:transform}
+#viewer .vx{position:absolute;top:calc(var(--st) + 12px);right:14px;width:46px;height:46px;border-radius:50%;background:rgba(30,30,28,.8);color:#fff;font-size:22px;border:1px solid rgba(255,255,255,.25);z-index:2}
+#viewer .vh{position:absolute;bottom:calc(var(--sb) + 16px);left:0;right:0;text-align:center;color:rgba(255,255,255,.7);font-size:13px;pointer-events:none;z-index:2;transition:opacity .6s}
+#pTop{cursor:zoom-in}
 /* ---------- Home screen: the Treasure Portal ---------- */
 #home{position:fixed;inset:0;z-index:5000;background:radial-gradient(120% 80% at 50% 30%,#2a241a 0%,#15140f 55%,#0d0c0a 100%);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(var(--st,0px) + 24px) 24px calc(var(--sb,0px) + 24px);overflow:hidden;transition:opacity .45s ease,transform .45s ease}
 #home.gone{opacity:0;transform:scale(1.06);pointer-events:none}
@@ -544,6 +551,7 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
   <div class="row"><label class="ghost" style="display:inline-flex;align-items:center;margin:0;color:var(--ink)">📷 Use a photo<input id="avPhoto" type="file" accept="image/*" hidden></label><button class="primary" id="avSave" style="margin-left:auto">Save</button></div>
 </div></div>
 <div id="tour" hidden><div class="hole"></div><div class="bub"><i class="arrow"></i><h4></h4><div class="txt"></div><div class="ctl"><button class="sk">Skip tour</button><span class="n"></span><button class="bk">Back</button><button class="nx">Next</button></div></div></div>
+<div id="viewer" hidden><img alt="Photo, zoomed"><button class="vx" aria-label="Close photo">✕</button><div class="vh">Pinch or double-tap to zoom · drag to look around</div></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="vendor/leaflet.js"></script>
@@ -1072,7 +1080,7 @@ map.on('click',e=>{if(!svPick)return;setPick(false);spotMenu(e.latlng)});
 map.on('contextmenu',e=>{setPick(false);spotMenu(e.latlng)});   // press and hold still works too
 $('#pinBtn').onclick=()=>{const ll=fix&&(Date.now()-fix.t<30000)?fix.ll:map.getCenter();
   openPin({id:uid(),lat:ll.lat,lng:ll.lng,acc:fix&&(Date.now()-fix.t<30000)?fix.acc:null,type:'find',mapId:focusMapId()})};
-$('#pPhoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const r=await shrink(f,1600);photoBlob=r.blob;const pv=$('#pPhotoPrev');pv.src=URL.createObjectURL(r.blob);pv.hidden=false;showTop(photoBlob)}catch(err){toast('Could not read that photo')}};
+$('#pPhoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const r=await shrink(f,2400);photoBlob=r.blob;const pv=$('#pPhotoPrev');pv.src=URL.createObjectURL(r.blob);pv.hidden=false;showTop(photoBlob)}catch(err){toast('Could not read that photo')}};
 $('#pIdentBtn').onclick=()=>{if(!photoBlob)return;const p=editing;identifyFind(p,$('#pIdent'),photoBlob,{depth:$('#pDepth').value,vdi:$('#pVdi').value.trim(),note:$('#pName').value.trim()},()=>{if(!$('#pName').value.trim()&&p.ident)$('#pName').value=p.ident.name;if(!pinCat&&p.ident){pinCat=p.ident.category;renderCats($('#pCats'),pinCat,c=>{pinCat=c})}})};
 $('#pSave').onclick=async()=>{const p=editing;Object.assign(p,{type:pinType,name:$('#pName').value.trim(),depth:$('#pDepth').value===''?null:+$('#pDepth').value,vdi:$('#pVdi').value.trim(),notes:$('#pNotes').value.trim(),photo:photoBlob,strat:$('#pStrat').value||null,signs:getSigns(),cat:pinType==='find'?pinCat:''});
   if(!p.created)p.created=Date.now();if(pinUrls[p.id]){URL.revokeObjectURL(pinUrls[p.id]);delete pinUrls[p.id]}
@@ -1108,7 +1116,7 @@ async function logFind(file,camera){toast(camera?'Logging your find…':'Adding 
   const ex=camera?{}:await readExif(file);let where=null;
   if(!camera&&ex.lat!=null)where={lat:ex.lat,lng:ex.lng,acc:null,fromPhoto:true};
   if(!where)where=await hereNow(camera?10000:3000);
-  let r;try{r=await shrink(file,1600)}catch(e){toast('Could not read that photo');return}
+  let r;try{r=await shrink(file,2400)}catch(e){toast('Could not read that photo');return}
   const c=map.getCenter(),t=camera?Date.now():(ex.time||file.lastModified||Date.now());
   const p={id:uid(),type:'find',lat:where?where.lat:c.lat,lng:where?where.lng:c.lng,acc:where&&where.acc||null,picked:!where,fromPhoto:!!(where&&where.fromPhoto),
     photo:r.blob,created:t,cat:'',name:'',mapId:focusMapId()};
@@ -1284,7 +1292,7 @@ function openProp(p){pOrig=p||null;pDraft=p?{...p,log:[...(p.log||[])],poly:p.po
 $('#newProp').onclick=()=>openProp(null);
 $('#landBtn').onclick=()=>{renderLand();openSheet('#landSheet')};
 $('#prPhoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const r=await shrink(f,2000);pDraft.photo=r.blob;const pv=$('#prPhotoPrev');pv.src=URL.createObjectURL(r.blob);pv.hidden=false}catch(err){toast('Could not read that photo')}};
-$('#prPhotoPrev').onclick=()=>{if(pDraft.photo){const w=$('#prPhotoPrev');w.style.width=w.style.width?'':'100%';w.style.height=w.style.height?'':'auto'}};
+$('#prPhotoPrev').onclick=()=>{if(pDraft.photo)viewer.open($('#prPhotoPrev').src)};
 $('#prSave').onclick=async()=>{readPForm();const d=pDraft;d.name=d.name||d.owner||d.addr||'Unnamed property';d.updated=Date.now();if(!d.created)d.created=Date.now();
   try{await put('props',d)}catch(e){toast('Could not save. Phone storage may be full.');return}
   if(pOrig){Object.assign(pOrig,d);for(const k of Object.keys(pOrig))if(!(k in d))delete pOrig[k]}else props.push(d);
@@ -1601,6 +1609,32 @@ $('#mapsBtn').onclick=()=>{renderStack();renderMapList();renderAreas();renderEst
   lb.onclick=()=>{if(held==='snap'){held=false;return}renderLog();openSheet('#logSheet')}}
 map.on('click',()=>$$('#mapsSheet.open,#logSheet.open,#landSheet.open,#guideSheet.open').forEach(s=>s.classList.remove('open')));
 
+
+/* ---------- Full-screen photo viewer: pinch, drag, double-tap ---------- */
+const viewer=(()=>{const v=$('#viewer'),img=v.querySelector('img');let s=1,x=0,y=0,min=1,W=0,H=0,pts=new Map(),start=null,lastTap=0,moved=false;
+  const apply=()=>{img.style.transform=`translate(${x}px,${y}px) scale(${s})`};
+  const clamp=()=>{const vw=innerWidth,vh=innerHeight,w=W*s,h=H*s;x=w<=vw?(vw-w)/2:Math.min(0,Math.max(vw-w,x));y=h<=vh?(vh-h)/2:Math.min(0,Math.max(vh-h,y))};
+  const zoomAt=(ns,cx,cy)=>{ns=Math.max(min,Math.min(min*8,ns));x=cx-(cx-x)*ns/s;y=cy-(cy-y)*ns/s;s=ns;clamp();apply()};
+  const fit=()=>{min=Math.min(innerWidth/W,innerHeight/H);s=min;x=0;y=0;clamp();apply()};
+  function open(src){img.onload=()=>{W=img.naturalWidth;H=img.naturalHeight;fit()};img.src=src;v.hidden=false;pts.clear();const h=v.querySelector('.vh');h.style.opacity=1;clearTimeout(h._t);h._t=setTimeout(()=>h.style.opacity=0,2500)}
+  const close=()=>{v.hidden=true;img.removeAttribute('src')};
+  v.querySelector('.vx').onclick=close;
+  v.addEventListener('pointerdown',e=>{if(e.target.closest('.vx'))return;v.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=false;
+    const a=[...pts.values()];start=a.length===2?{d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),s,x,y,cx:(a[0].x+a[1].x)/2,cy:(a[0].y+a[1].y)/2}:{px:e.clientX,py:e.clientY,x,y}});
+  v.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});const a=[...pts.values()];
+    if(a.length===2&&start.d){const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),cx=(a[0].x+a[1].x)/2,cy=(a[0].y+a[1].y)/2;
+      const ns=Math.max(min,Math.min(min*8,start.s*d/start.d));x=cx-(start.cx-start.x)*ns/start.s;y=cy-(start.cy-start.y)*ns/start.s;s=ns;clamp();apply();moved=true}
+    else if(a.length===1&&start.px!=null){const dx=e.clientX-start.px,dy=e.clientY-start.py;if(Math.abs(dx)+Math.abs(dy)>6)moved=true;x=start.x+dx;y=start.y+dy;clamp();apply()}});
+  const up=e=>{if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);const a=[...pts.values()];
+    if(a.length===1)start={px:a[0].x,py:a[0].y,x,y};
+    else if(!a.length&&!moved){const now=Date.now();if(now-lastTap<320){zoomAt(s>min*1.2?min:min*3,e.clientX,e.clientY);lastTap=0}else lastTap=now}};
+  v.addEventListener('pointerup',up);v.addEventListener('pointercancel',up);
+  v.addEventListener('wheel',e=>{e.preventDefault();zoomAt(s*Math.exp(-e.deltaY/300),e.clientX,e.clientY)},{passive:false});
+  addEventListener('resize',()=>{if(!v.hidden)fit()});
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&!v.hidden)close()});
+  return{open,close}})();
+$('#pTop').onclick=()=>viewer.open($('#pTop').src);
+$('#pPhotoPrev').onclick=()=>{if($('#pPhotoPrev').src)viewer.open($('#pPhotoPrev').src)};
 
 /* ---------- Home screen (Treasure Portal) and guided tour ---------- */
 const AV_EMO=['🧭','⛏️','🪙','🗝️','🏺','🤠','🦅','🐺','🍁','⚓','🔦','🛡️'];
