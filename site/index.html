@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OldGround</title>
-<meta name="claude:search" content="Marketing home page for OldGround, a metal-detecting research app for Ontario. It shows old topo maps over today's air photos, an AI research guide called Scout, lot and concession lines, and a Free versus Pro plan. Dark charcoal page with parchment map textures, orange highlights and phone screenshots, like an outdoor app landing page.">
+<meta name="claude:search" content="Marketing home page for OldGround, a metal-detecting research app for Ontario. It shows old topo maps over today's air photos, an AI research guide called Scout, lot and concession lines, and a Free versus Pro plan. Includes a LiDAR video and a 1954-versus-today air photo swipe. Dark charcoal page with parchment map textures, orange highlights and phone screenshots, like an outdoor app landing page.">
 <meta name="description" content="Old maps over today's ground. OldGround puts old Ontario topo maps, air photos, lot lines and local history on your phone, for metal detectorists.">
 <meta name="theme-color" content="#121211">
 <link rel="icon" href="img/oldground-mark.svg">
@@ -84,6 +84,22 @@ nav .btn{min-height:40px;padding:0 18px;font-size:15px}
 .vid .txt{display:flex;flex-direction:column;gap:18px;max-width:880px}
 .vid video{width:100%;height:auto;border-radius:20px;background:#000;box-shadow:0 30px 70px rgba(0,0,0,.5);display:block}
 .vid .fine{font-size:14px;color:var(--soft)}
+
+/* 1954 swipe */
+.y54{background:var(--light);color:var(--dark-ink)}
+.y54 .lede{color:var(--dark-soft)}
+.y54 .tag{color:#B03A14}
+.y54 .wrap{display:flex;flex-direction:column;gap:28px}
+.y54 .txt{display:flex;flex-direction:column;gap:18px;max-width:880px}
+.y54 .fine{font-size:14px;color:var(--dark-soft);max-width:70ch}
+.sw{position:relative;width:100%;aspect-ratio:1600/1067;border-radius:20px;overflow:hidden;background:#000;touch-action:pan-y;cursor:ew-resize;user-select:none;box-shadow:0 24px 56px rgba(60,45,20,.3)}
+.sw img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.sw .old{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+.sbar{position:absolute;top:0;bottom:0;left:var(--x);width:3px;margin-left:-1.5px;background:#fff;pointer-events:none}
+.sknob{position:absolute;top:50%;left:var(--x);width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:var(--orange);border:3px solid #fff;display:grid;place-items:center;color:#1A0E08;font-weight:700;pointer-events:none}
+.lb{position:absolute;top:12px;padding:4px 14px;border-radius:999px;background:rgba(18,18,17,.8);font-weight:600;font-size:15px;pointer-events:none}
+.lb.l{left:12px}.lb.r{right:12px}
+.sw:focus-visible{outline:3px solid var(--orange);outline-offset:3px}
 
 /* field grid */
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:40px}
@@ -192,6 +208,23 @@ footer .sp{margin-left:auto;display:flex;gap:20px;flex-wrap:wrap}
     </div>
     <video src="img/lidar.mp4" poster="img/lidar-poster.jpg" autoplay muted loop playsinline preload="metadata" width="1280" height="720" aria-label="A wipe from today’s air photo to LiDAR north of Lake Belwood, showing old banks, hollows and field edges hidden under a plain field"></video>
     <p class="fine">Real LiDAR and air photo, north of Lake Belwood, Wellington County.</p>
+  </div>
+</section>
+
+<section class="y54 band" id="y1954">
+  <div class="wrap">
+    <div class="txt">
+      <p class="tag">From the archives · coming soon</p>
+      <h2>Back to 1954</h2>
+      <p class="lede">Ontario’s 1954 air photos show the farms, laneways and rail lines of 70 years ago. Drag across the picture to wipe between 1954 and today at Lake Belwood.</p>
+    </div>
+    <div class="sw" id="sw" tabindex="0" role="slider" aria-label="Swipe between 1954 and today" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" style="--x:50%">
+      <img src="img/belwood-today.jpg" alt="Lake Belwood today: subdivisions on the west shore, fields to the east" width="1600" height="1067" loading="lazy">
+      <img class="old" src="img/belwood-1954.jpg" alt="Lake Belwood in 1954: farm fields on both shores and the Canadian Pacific rail line" width="1600" height="1067" loading="lazy">
+      <span class="lb l">1954</span><span class="lb r">Today</span>
+      <div class="sbar"></div><div class="sknob">⇆</div>
+    </div>
+    <p class="fine">Sample. 1954 photo: Hunting Survey Corporation, scanned and lined up by the University of Toronto Map &amp; Data Library. Today: Ontario Imagery, Government of Ontario. We’re asking permission to add the 1954 photos to the app.</p>
   </div>
 </section>
 
@@ -348,5 +381,18 @@ footer .sp{margin-left:auto;display:flex;gap:20px;flex-wrap:wrap}
   </div>
 </footer>
 
+<script>
+{
+  const v=document.getElementById('sw');
+  const set=p=>{p=Math.max(0,Math.min(100,p));v.style.setProperty('--x',p+'%');v.setAttribute('aria-valuenow',Math.round(p))};
+  const at=e=>{const r=v.getBoundingClientRect();set((e.clientX-r.left)/r.width*100)};
+  let down=false;
+  v.addEventListener('pointerdown',e=>{down=true;v.setPointerCapture(e.pointerId);at(e)});
+  v.addEventListener('pointermove',e=>{if(down)at(e)});
+  v.addEventListener('pointerup',()=>{down=false});
+  v.addEventListener('pointercancel',()=>{down=false});
+  v.addEventListener('keydown',e=>{const n=+v.getAttribute('aria-valuenow');if(e.key==='ArrowLeft'){set(n-5);e.preventDefault()}if(e.key==='ArrowRight'){set(n+5);e.preventDefault()}});
+}
+</script>
 </body>
 </html>
