@@ -1,0 +1,26 @@
+# fetch.py <workdir> : download U of T's 1954 southern Ontario air photo sheets (jpg + world file), nearest to home first.
+# Sheet codes come from <workdir>/codes.json (read from U of T's index pages). Resumable: finished sheets are skipped.
+import json, math, os, sys, time, urllib.request, urllib.error
+W = sys.argv[1]; os.makedirs(f'{W}/raw', exist_ok=True)
+B = 'https://maps.library.utoronto.ca/datapub/Ontario/APS_1954/'
+HOME = (43.85, -80.25)   # East Garafraxa
+codes = json.load(open(f'{W}/codes.json'))
+d = lambda c: math.hypot(int(c[:3]) / 10 + .05 - HOME[0], (int(c[4:]) / 10 + .05 - abs(HOME[1])) * .72)
+for c in sorted(codes, key=d):
+    jpg, jgw = f'{W}/raw/{c}.jpg', f'{W}/raw/{c}.jgw'
+    if (os.path.exists(jgw) and os.path.exists(jpg)) or os.path.exists(f'{W}/raw/{c}.missing'): continue
+    for tries in range(4):
+        try:
+            for ext, out in (('jgw', jgw), ('jpg', jpg)):
+                data = urllib.request.urlopen(B + c + '.' + ext, timeout=180).read()
+                if ext == 'jpg' and data[:2] != b'\xff\xd8': raise ValueError('not a jpeg')
+                open(out + '.part', 'wb').write(data); os.replace(out + '.part', out)
+            print(c, 'ok', flush=True); break
+        except urllib.error.HTTPError as e:
+            if e.code in (300, 404):   # U of T answers 300 for a file it doesn't have
+                open(f'{W}/raw/{c}.missing', 'w').write(f'{ext} {e.code}\n'); print(c, 'missing', ext, flush=True); break
+            print(c, 'retry', e, flush=True); time.sleep(20 * (tries + 1))
+        except Exception as e:
+            print(c, 'retry', e, flush=True); time.sleep(20 * (tries + 1))
+    time.sleep(1)
+print('all done', flush=True)
