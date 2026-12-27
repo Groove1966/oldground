@@ -53,6 +53,7 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 #readout{font-size:12px;color:var(--dim);text-align:center;margin:-4px 0 6px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .btns{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
 .btns button{position:relative}
+#logBtn{white-space:nowrap;font-size:10.5px;letter-spacing:-.2px}
 .badge{position:absolute;top:4px;right:4px;min-width:18px;height:18px;border-radius:9px;background:var(--acc);color:#fff;font:700 11px/18px system-ui;font-style:normal;padding:0 5px}
 .btns button{min-height:56px;border-radius:14px;background:rgba(255,255,255,.07);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11.5px;font-weight:600;color:var(--dim)}
 .btns button svg{width:22px;height:22px;stroke:var(--ink);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -102,8 +103,6 @@ textarea{min-height:80px;resize:vertical}
 .gps{width:20px;height:20px;border-radius:50%;background:var(--acc2);border:3px solid #fff;box-shadow:0 0 0 6px rgba(58,160,255,.25)}
 .pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.5)}
 .pin.find{background:#e8b923}.pin.lead{background:#b05cff}
-#snapBtn{position:absolute;right:6px;top:-70px;width:58px;height:58px;border-radius:50%;background:#ff5a36;color:#fff;border:2px solid #fff;box-shadow:0 3px 12px rgba(0,0,0,.5);display:grid;place-items:center;padding:0}
-#snapBtn svg{width:28px;height:28px;stroke:#fff;fill:none;stroke-width:2}
 .cats{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.cats button{padding:7px 11px;border-radius:999px;font-size:14px;background:var(--card,#2a2824);color:inherit;border:1px solid rgba(255,255,255,.12)}
 .cats button[aria-pressed=true]{background:#ff5a36;color:#fff;border-color:#ff5a36}
 .fphoto{width:100%;max-height:46vh;object-fit:contain;border-radius:12px;background:#000;display:block}
@@ -256,7 +255,6 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
 </div>
 
 <div id="dock" class="panel">
-  <button id="snapBtn" aria-label="Snap a find: take a photo and log it here"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
   <input id="snapCam" type="file" accept="image/*" capture="environment" hidden><input id="snapLib" type="file" accept="image/*" hidden>
   <div class="slider"><b>Now</b><input id="op" type="range" min="0" max="100" value="70" aria-label="Old map opacity"><b id="thenLbl">Then</b><button class="swbtn" id="swBtn" aria-pressed="false" aria-label="Swipe compare"><svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M8 8l-4 4 4 4"/><path d="M16 8l4 4-4 4"/></svg></button></div>
   <div id="readout">No GPS fix yet</div>
@@ -266,7 +264,7 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
     <button id="pinBtn" aria-label="Drop a pin here"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>Pin</button>
     <button id="landBtn" aria-label="Land permissions"><svg viewBox="0 0 24 24"><path d="M4 8l7-4 9 4-2 11-12 1z"/><path d="M9 13l2 2 4-4"/></svg>Land<i class="badge" id="landBadge" hidden></i></button>
     <button id="mapsBtn" aria-label="Historical maps"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Layers</button>
-    <button id="logBtn" aria-label="Finds and leads log"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Log</button>
+    <button id="logBtn" aria-label="Finds log: snap a find, see and search your finds"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Finds log</button>
   </div>
 </div>
 
@@ -344,7 +342,7 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
 
 <!-- Log sheet -->
 <section id="logSheet" class="sheet" aria-label="Log">
-  <header><h2>Log</h2><button class="x" data-close>Done</button></header>
+  <header><h2>Finds log</h2><button class="x" data-close>Done</button></header>
   <div class="body">
     <div class="seg" id="logSeg"><button data-l="pins" aria-pressed="true">Finds &amp; leads</button><button data-l="tracks" aria-pressed="false">Tracks</button></div>
     <div id="logTools">
@@ -1065,7 +1063,6 @@ async function identifyFind(p,el,blob,ctx,after){
     if(!res.ok){el.innerHTML=`<p class="note">${esc(o.error==='pro_required'?'Identify is part of OldGround Pro. Your find is saved either way.':o.message||'Identify could not answer just now.')}</p>`;return}
     p.ident=o.ident;p.identAt=Date.now();renderIdent(p,el);if(after)await after()}
   catch(e){el.innerHTML='<p class="note">Identify could not answer just now (no connection?). Your find is saved: try again from the Log.</p>'}}
-$('#snapBtn').onclick=()=>$('#snapCam').click();
 $('#logSnap').onclick=()=>$('#snapCam').click();
 $('#logLib').onclick=()=>$('#snapLib').click();
 $('#snapCam').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)logFind(f,true)};
@@ -1261,7 +1258,7 @@ async function renderLog(){const l=$('#logList');$('#logTools').hidden=logView!=
     const txt=p=>[p.name,p.notes,p.cat,p.ident&&p.ident.name,p.ident&&p.ident.era,(propAt(L.latLng(p.lat,p.lng))||{}).name].join(' ').toLowerCase();
     const s=[...pins].filter(p=>(!logCat||(logCat==='Leads'?p.type==='lead':p.type==='find'&&(p.cat||'Unsorted')===logCat))&&(!logQ||txt(p).includes(logQ))).sort((a,b)=>b.created-a.created);
     l.innerHTML=s.length?s.map(p=>`<li data-id="${esc(p.id)}">${p.photo?`<img class="thumb" src="${photoUrl(p)}" alt="">`:`<div class="thumb" style="display:grid;place-items:center"><div class="pin ${p.type}" style="transform:rotate(-45deg) scale(.8)"></div></div>`}<div class="t"><b>${esc(p.name||(p.type==='find'?'Unnamed find':'Unnamed lead'))}</b><small>${p.type==='find'?esc(p.cat||'Find'):'Lead'} · ${new Date(p.created).toLocaleDateString()}${p.depth!=null?` · ${esc(p.depth)} cm`:''}${p.vdi?` · ID ${esc(p.vdi)}`:''}${p.strat&&stratById[p.strat]?` · ${esc(stratById[p.strat].title)}`:''}</small></div><button class="ghost" data-a="go">Go</button></li>`).join('')
-      :`<li class="empty">${pins.length?'Nothing matches. Try another word or category.':'Nothing logged yet. Tap the orange camera to photograph a find: it\'s saved with the time and your GPS spot in one tap. Or tap Pin to mark a lead (old house site, school, crossroads) from the old map.'}</li>`;
+      :`<li class="empty">${pins.length?'Nothing matches. Try another word or category.':'Nothing logged yet. Tap Snap a find to photograph a find: it\'s saved with the time and your GPS spot in one tap. Or tap Pin to mark a lead (old house site, school, crossroads) from the old map.'}</li>`;
     l.querySelectorAll('li[data-id]').forEach(li=>{const p=pins.find(x=>x.id===li.dataset.id);li.querySelector('[data-a=go]').onclick=()=>{closeSheets();map.setView([p.lat,p.lng],19)};li.querySelector('.t').onclick=()=>openPin(p);const th=li.querySelector('img.thumb');if(th)th.onclick=()=>openFind(p)})}
   else{const tr=(await all('tracks')).sort((a,b)=>b.start-a.start);
     l.innerHTML=tr.length?tr.map(t=>{let d=0;for(let i=1;i<t.points.length;i++)d+=dist(t.points[i-1],t.points[i]);const mins=Math.round(((t.end||t.start)-t.start)/60000);
