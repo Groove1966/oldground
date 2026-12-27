@@ -1,5 +1,5 @@
 // OldGround Identify: a quick first guess at what a metal-detecting find is, from one photo, written by Claude.
-// POST /api/identify  {image (base64 JPEG, ~1024 px), lat, lng, depth, vdi, code}  ->  {ident}.  Pro only (beta code checked here).
+// POST /api/identify  {images: [base64 JPEG, ~1024 px] (1 to 4: front, back, edge…) or image, lat, lng, depth, vdi, code}  ->  {ident}.  Pro only (beta code checked here).
 // Nothing is stored: the photo goes to Claude and the answer comes back to the phone, where the find is saved.
 import Anthropic from '@anthropic-ai/sdk';
 import { BETA_HASHES, OWNER_HASHES } from './beta.js';
@@ -37,7 +37,7 @@ const SCHEMA = {
   }
 };
 
-async function askClaude(env, image, ctx) {
+async function askClaude(env, images, ctx) {
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
   const res = await client.beta.messages.create({
     model: MODEL, max_tokens: 4000,
@@ -45,8 +45,8 @@ async function askClaude(env, image, ctx) {
     system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
     output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } },
     messages: [{ role: 'user', content: [
-      { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } },
-      { type: 'text', text: `Found near ${ctx.lat.toFixed(2)}, ${ctx.lng.toFixed(2)} in Ontario.${ctx.depth != null ? ` Depth: ${ctx.depth} cm.` : ''}${ctx.vdi ? ` Detector target ID: ${ctx.vdi}.` : ''}${ctx.note ? ` The detectorist says: ${ctx.note}` : ''}\nWhat is it?` }
+      ...images.map(data => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } })),
+      { type: 'text', text: `${images.length > 1 ? `${images.length} photos of the same object (for example front and back). Use them together.\n` : ''}Found near ${ctx.lat.toFixed(2)}, ${ctx.lng.toFixed(2)} in Ontario.${ctx.depth != null ? ` Depth: ${ctx.depth} cm.` : ''}${ctx.vdi ? ` Detector target ID: ${ctx.vdi}.` : ''}${ctx.note ? ` The detectorist says: ${ctx.note}` : ''}\nWhat is it?` }
     ] }]
   });
   if (res.stop_reason === 'refusal') throw Object.assign(new Error('refusal'), { code: 'refusal' });
@@ -61,8 +61,8 @@ async function askClaude(env, image, ctx) {
 export async function identify(req, env, cors) {
   if (req.method !== 'POST') return json({ error: 'method' }, 405, cors);
   let b; try { b = await req.json(); } catch (e) { return json({ error: 'bad_request' }, 400, cors); }
-  const image = String(b.image || ''), code = String(b.code || '').toUpperCase().trim(), lat = +b.lat, lng = +b.lng;
-  if (!image || image.length > 2_000_000 || !/^[A-Za-z0-9+/=]+$/.test(image.slice(0, 200))) return json({ error: 'bad_request', message: 'That photo could not be sent.' }, 400, cors);
+  const images = (Array.isArray(b.images) ? b.images : [b.image]).filter(Boolean).slice(0, 4).map(String), code = String(b.code || '').toUpperCase().trim(), lat = +b.lat, lng = +b.lng;
+  if (!images.length || images.reduce((n, i) => n + i.length, 0) > 6_000_000 || images.some(i => !/^[A-Za-z0-9+/=]+$/.test(i.slice(0, 200)))) return json({ error: 'bad_request', message: 'That photo could not be sent.' }, 400, cors);
   if (!(lat > 41.5 && lat < 57) || !(lng > -95.5 && lng < -74)) return json({ error: 'bad_request', message: 'Identify works for finds in Ontario.' }, 400, cors);
   const who = await sha256('oldground-beta:' + code);
   if (!BETA.has(who)) return json({ error: 'pro_required' }, 403, cors);
@@ -73,7 +73,7 @@ export async function identify(req, env, cors) {
   if (used >= cap) return json({ error: 'limit', message: `You've used all ${cap} identifications for this month. They reset on the 1st.` }, 429, cors);
   try {
     const depth = b.depth === '' || b.depth == null || isNaN(+b.depth) ? null : +b.depth;
-    const { ident } = await askClaude(env, image, { lat, lng, depth, vdi: String(b.vdi || '').slice(0, 20), note: String(b.note || '').slice(0, 200) });
+    const { ident } = await askClaude(env, images, { lat, lng, depth, vdi: String(b.vdi || '').slice(0, 20), note: String(b.note || '').slice(0, 200) });
     await env.MAPS.put(ukey, String(used + 1));
     return json({ ident, left: cap - used - 1 }, 200, cors);
   } catch (e) {

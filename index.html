@@ -245,6 +245,14 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
 #viewer .vx{position:absolute;top:calc(var(--st) + 12px);right:14px;width:46px;height:46px;border-radius:50%;background:rgba(30,30,28,.8);color:#fff;font-size:22px;border:1px solid rgba(255,255,255,.25);z-index:2}
 #viewer .vh{position:absolute;bottom:calc(var(--sb) + 16px);left:0;right:0;text-align:center;color:rgba(255,255,255,.7);font-size:13px;pointer-events:none;z-index:2;transition:opacity .6s}
 #pTop{cursor:zoom-in}
+.ptopw{position:relative}
+.prot{position:absolute;right:10px;bottom:20px;min-height:38px;padding:0 12px;border-radius:999px;background:rgba(20,20,19,.82);color:#fff;font-size:14px;font-weight:700;border:1px solid rgba(255,255,255,.25)}
+.pstrip{display:flex;gap:8px;overflow-x:auto;margin:0 0 10px;padding:6px 2px 2px}
+.pstrip .ph{position:relative;flex:0 0 64px;height:64px;border-radius:12px;background:#000 center/cover no-repeat;border:2px solid transparent;padding:0}
+.pstrip .ph[aria-pressed=true]{border-color:#ff5a36}
+.pstrip .ph i{position:absolute;left:4px;bottom:3px;font-style:normal;font-size:10px;font-weight:700;color:#fff;text-shadow:0 1px 2px #000}
+.pstrip .del{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;background:#2a2824;color:#fff;font-size:12px;line-height:20px;border:1px solid rgba(255,255,255,.3);padding:0}
+.pstrip .add{flex:0 0 auto;min-width:64px;height:64px;border-radius:12px;border:1.5px dashed rgba(255,255,255,.35);background:none;color:var(--ink);font-size:12px;font-weight:600;padding:0 10px;line-height:1.2}
 /* ---------- Home screen: the Treasure Portal ---------- */
 #home{position:fixed;inset:0;z-index:5000;background:radial-gradient(120% 80% at 50% 30%,#2a241a 0%,#15140f 55%,#0d0c0a 100%);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(var(--st,0px) + 24px) 24px calc(var(--sb,0px) + 24px);overflow:hidden;transition:opacity .45s ease,transform .45s ease}
 #home.gone{opacity:0;transform:scale(1.06);pointer-events:none}
@@ -380,8 +388,9 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
 <section id="pinSheet" class="sheet" aria-label="Pin details">
   <header><h2 id="pinTitle">New pin</h2><button class="x" data-close>Cancel</button></header>
   <div class="body">
-    <img id="pTop" class="fphoto" alt="Your find" hidden style="margin-bottom:10px">
-    <div class="row" id="pIdentRow" hidden><button class="primary" id="pIdentBtn">🔍 Identify it</button></div>
+    <div class="ptopw"><img id="pTop" class="fphoto" alt="Your find" hidden style="margin-bottom:10px"><button type="button" id="pRot" class="prot" aria-label="Turn this photo a quarter turn" hidden>⟳ Rotate</button></div>
+    <div class="pstrip" id="pStrip"></div><input id="pAdd" type="file" accept="image/*" hidden>
+    <div class="row" id="pIdentRow" hidden><button class="primary" id="pIdentBtn">🔍 Identify it</button><small id="pIdentHint" style="color:var(--dim)"></small></div>
     <div id="pIdent" style="margin-bottom:10px"></div>
     <div class="seg" id="pinType"><button data-t="find" aria-pressed="true">Find</button><button data-t="lead" aria-pressed="false">Lead</button></div>
     <p class="note" id="pinWhere"></p>
@@ -394,9 +403,7 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
     <label for="pStrat">Strategy</label><select id="pStrat"></select>
     <details id="pSigns"><summary>Woods signs (forest forensics)</summary><div id="signList"></div><p id="signRead"></p></details>
     <label for="pNotes">Notes</label><textarea id="pNotes" placeholder="Soil, signal, which map showed it…"></textarea>
-    <label>Photo</label>
-    <div class="row"><img id="pPhotoPrev" class="thumb" alt="" hidden><label class="ghost" style="display:inline-flex;align-items:center;margin:0;color:var(--ink)">Take or choose photo<input id="pPhoto" type="file" accept="image/*" capture="environment" hidden></label></div>
-    <div class="row" style="margin-top:18px"><button class="primary" id="pSave">Save pin</button><button class="ghost danger" id="pDelete" hidden>Delete</button></div>
+    <div class="row" style="margin-top:18px"><button class="primary" id="pSave">Save find</button><button class="ghost danger" id="pDelete" hidden>Delete</button></div>
   </div>
 </section>
 
@@ -1047,22 +1054,34 @@ $('#recBtn').onclick=async()=>{const b=$('#recBtn');
 document.addEventListener('visibilitychange',async()=>{if(tracking&&document.visibilityState==='visible'&&!wake){try{wake=await navigator.wakeLock.request('screen')}catch(e){}}});
 
 /* ---------- Pins (finds + leads) ---------- */
-let pins=[],editing=null,pinType='find',photoBlob=null,pinCat='',backToLog=false,snapped=false;const pinLayer=L.layerGroup().addTo(map);const pinUrls={};
+let pins=[],editing=null,pinType='find',photos=[],selPh=0,pinCat='',backToLog=false,snapped=false;const pinLayer=L.layerGroup().addTo(map);const pinUrls={};
 const pinIcon=t=>L.divIcon({className:'',html:`<div class="pin ${t}"></div>`,iconSize:[26,26],iconAnchor:[13,26]});
 function drawPins(){pinLayer.clearLayers();pins.forEach(p=>L.marker([p.lat,p.lng],{icon:pinIcon(p.type)}).on('click',()=>openPin(p)).addTo(pinLayer))}
 const photoUrl=p=>p.photo?(pinUrls[p.id]||(pinUrls[p.id]=URL.createObjectURL(p.photo))):'';
-function setPinType(t){pinType=t;$$('#pinType button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t))}
+function setPinType(t){pinType=t;$$('#pinType button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));
+  $('#pSave').textContent=snapped?'Save and back to Finds log':t==='find'?'Save find':'Save lead';if(editing)drawPhotos()}
 $$('#pinType button').forEach(b=>b.onclick=()=>setPinType(b.dataset.t));
-function openPin(p,opt={}){editing=p;photoBlob=p.photo||null;setPinType(p.type);backToLog=!!opt.fromLog;snapped=!!opt.snapped;
+function openPin(p,opt={}){editing=p;photos=[p.photo,...(p.more||[])].filter(Boolean);selPh=0;setPinType(p.type);backToLog=!!opt.fromLog;snapped=!!opt.snapped;setPinType(p.type);
   $('#pinTitle').textContent=snapped?'Find logged ✓':p.created?(p.type==='find'?'Edit find':'Edit lead'):'New pin';
-  $('#pinSheet [data-close]').textContent=snapped?'Done':'Cancel';$('#pSave').textContent=snapped?'Save and back to Finds log':'Save pin';
+  $('#pinSheet [data-close]').textContent=snapped?'Done':'Cancel';
   const mapName=(maps.find(m=>m.id===p.mapId)||{}).name;
   $('#pinWhere').textContent=`${p.created?new Date(p.created).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})+' · ':''}${p.fromPhoto?'location from the photo · ':''}${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}${p.acc?` · GPS ±${Math.round(p.acc)} m`:(p.picked?' · picked on the map':' · map centre (no GPS fix)')}${mapName?` · old map: ${mapName}`:''}${(()=>{const pr=propAt(L.latLng(p.lat,p.lng));return pr?` · on ${pr.name}`:''})()}`;
   $('#pStrat').value=p.strat||'';setSigns(p.signs||[]);$('#pSigns').open=!!(p.signs&&p.signs.length)||stratSector(p.strat)==='forest';
   $('#pName').value=p.name||'';$('#pDepth').value=p.depth??'';$('#pVdi').value=p.vdi||'';$('#pNotes').value=p.notes||'';
-  const pv=$('#pPhotoPrev');pv.hidden=!p.photo;pv.src=photoUrl(p);$('#pDelete').hidden=!p.created;
-  pinCat=p.cat||'';renderCats($('#pCats'),pinCat,c=>{pinCat=c});showTop(photoBlob);renderIdent(p,$('#pIdent'));openSheet('#pinSheet');$('#pinSheet .body').scrollTop=0}
-function showTop(blob){const t=$('#pTop');t.hidden=!blob;if(blob)t.src=editing&&blob===editing.photo?photoUrl(editing):URL.createObjectURL(blob);$('#pIdentRow').hidden=!blob}
+  $('#pDelete').hidden=!p.created;
+  pinCat=p.cat||'';renderCats($('#pCats'),pinCat,c=>{pinCat=c});drawPhotos();renderIdent(p,$('#pIdent'));openSheet('#pinSheet');$('#pinSheet .body').scrollTop=0}
+// photos of the find: up to 4 (front, back, edge, in the ground); the first is the main one
+const phUrls=new Map();const phUrl=b=>{if(!phUrls.has(b))phUrls.set(b,URL.createObjectURL(b));return phUrls.get(b)};
+const PH_MAX=4,PH_TAG=['Main','Back','3','4'];
+function drawPhotos(){const t=$('#pTop'),st=$('#pStrip'),isFind=pinType==='find';
+  if(selPh>=photos.length)selPh=Math.max(0,photos.length-1);
+  t.hidden=!photos.length;$('#pRot').hidden=!photos.length;if(photos.length)t.src=phUrl(photos[selPh]);
+  st.innerHTML=photos.map((b,i)=>`<button type="button" class="ph" data-i="${i}" aria-pressed="${i===selPh}" style="background-image:url(${phUrl(b)})"><i>${PH_TAG[i]}</i>${i===selPh?`<span class="del" data-del="${i}" role="button" aria-label="Take this photo off the find">✕</span>`:''}</button>`).join('')
+    +(photos.length<PH_MAX?`<button type="button" class="add" id="pAddBtn">${photos.length?'+ Add photo<br><small>back, edge…</small>':'📷 Add a photo'}</button>`:'');
+  st.querySelectorAll('.ph').forEach(b=>b.onclick=e=>{const d=e.target.closest('[data-del]');if(d){photos.splice(+d.dataset.del,1);drawPhotos();return}selPh=+b.dataset.i;drawPhotos()});
+  const ab=$('#pAddBtn');if(ab)ab.onclick=()=>$('#pAdd').click();
+  $('#pIdentRow').hidden=!photos.length||!isFind;
+  $('#pIdentHint').textContent=photos.length===1&&isFind?'Tip: add the back first for a better ID':photos.length>1?`Looks at all ${photos.length} photos`:''}
 /* ---------- Press and hold the map: Street View, pin, copy spot ---------- */
 const svUrl=ll=>`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${ll.lat.toFixed(6)},${ll.lng.toFixed(6)}`;
 const earthUrl=ll=>`https://earth.google.com/web/@${ll.lat.toFixed(6)},${ll.lng.toFixed(6)},350a,900d,35y,0h,55t,0r`;
@@ -1080,9 +1099,21 @@ map.on('click',e=>{if(!svPick)return;setPick(false);spotMenu(e.latlng)});
 map.on('contextmenu',e=>{setPick(false);spotMenu(e.latlng)});   // press and hold still works too
 $('#pinBtn').onclick=()=>{const ll=fix&&(Date.now()-fix.t<30000)?fix.ll:map.getCenter();
   openPin({id:uid(),lat:ll.lat,lng:ll.lng,acc:fix&&(Date.now()-fix.t<30000)?fix.acc:null,type:'find',mapId:focusMapId()})};
-$('#pPhoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const r=await shrink(f,2400);photoBlob=r.blob;const pv=$('#pPhotoPrev');pv.src=URL.createObjectURL(r.blob);pv.hidden=false;showTop(photoBlob)}catch(err){toast('Could not read that photo')}};
-$('#pIdentBtn').onclick=()=>{if(!photoBlob)return;const p=editing;identifyFind(p,$('#pIdent'),photoBlob,{depth:$('#pDepth').value,vdi:$('#pVdi').value.trim(),note:$('#pName').value.trim()},()=>{if(!$('#pName').value.trim()&&p.ident)$('#pName').value=p.ident.name;if(!pinCat&&p.ident){pinCat=p.ident.category;renderCats($('#pCats'),pinCat,c=>{pinCat=c})}})};
-$('#pSave').onclick=async()=>{const p=editing;Object.assign(p,{type:pinType,name:$('#pName').value.trim(),depth:$('#pDepth').value===''?null:+$('#pDepth').value,vdi:$('#pVdi').value.trim(),notes:$('#pNotes').value.trim(),photo:photoBlob,strat:$('#pStrat').value||null,signs:getSigns(),cat:pinType==='find'?pinCat:''});
+// turn the photo on screen a quarter turn clockwise; kept when the find is saved
+$('#pRot').onclick=async()=>{const b=photos[selPh];if(!b)return;const btn=$('#pRot');btn.disabled=true;
+  try{const url=URL.createObjectURL(b),img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
+    const c=document.createElement('canvas');c.width=img.naturalHeight;c.height=img.naturalWidth;const g=c.getContext('2d');
+    g.translate(c.width,0);g.rotate(Math.PI/2);g.drawImage(img,0,0);URL.revokeObjectURL(url);
+    photos[selPh]=await new Promise(r=>c.toBlob(r,'image/jpeg',0.9));drawPhotos()}catch(e){toast('Could not turn that photo')}finally{btn.disabled=false}};
+$('#pAdd').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const r=await shrink(f,2400);photos.push(r.blob);selPh=photos.length-1;drawPhotos()}catch(err){toast('Could not read that photo')}};
+$('#pIdentBtn').onclick=()=>{if(!photos.length)return;const p=editing;
+  identifyFind(p,$('#pIdent'),photos,{depth:$('#pDepth').value,vdi:$('#pVdi').value.trim(),note:$('#pName').value.trim()},()=>{const r=p.ident;if(!r)return;const done=[];
+    const nm=$('#pName').value.trim();if(!nm||nm===p.prevIdentName){$('#pName').value=r.name;done.push('name')}p.prevIdentName=r.name;
+    if(!pinCat||pinCat==='Other'){pinCat=r.category;renderCats($('#pCats'),pinCat,c=>{pinCat=c});done.push('category')}
+    const line=`ID: ${r.name}${r.era&&r.era!=='unknown'?` (${r.era})`:''}. ${r.description}`,nt=$('#pNotes');
+    if(!nt.value.includes(line)){nt.value=(nt.value.replace(/^ID: .*$/m,'').trim()+'\n'+line).trim();done.push('notes')}
+    if(done.length)$('#pIdent').insertAdjacentHTML('beforeend',`<p class="note" style="margin-top:6px">✓ Filled in: ${done.join(', ')}. Depth and target ID are yours to add. Tap <b>Save</b> to keep it.</p>`)})};
+$('#pSave').onclick=async()=>{const p=editing;Object.assign(p,{type:pinType,name:$('#pName').value.trim(),depth:$('#pDepth').value===''?null:+$('#pDepth').value,vdi:$('#pVdi').value.trim(),notes:$('#pNotes').value.trim(),photo:photos[0]||null,more:photos.slice(1),strat:$('#pStrat').value||null,signs:getSigns(),cat:pinType==='find'?pinCat:''});
   if(!p.created)p.created=Date.now();if(pinUrls[p.id]){URL.revokeObjectURL(pinUrls[p.id]);delete pinUrls[p.id]}
   try{await put('pins',p)}catch(err){toast('Could not save pin');return}
   if(!pins.includes(p))pins.push(p);drawPins();closeSheets();toast(p.type==='find'?'Find saved':'Lead saved');if(backToLog)reopenLog()};
@@ -1130,12 +1161,12 @@ function renderIdent(p,el){const r=p.ident;if(!r){el.innerHTML='';return}
     ${(r.check||[]).length?`<p><small>To confirm, check:</small></p><ul>${r.check.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
     ${r.care?`<p><small>Care:</small> ${esc(r.care)}</p>`:''}${r.caution?`<p class="warn">⚠ ${esc(r.caution)}</p>`:''}
     <p class="sc-fine" style="margin-bottom:0">A first guess by AI from your photo${p.identAt?`, ${new Date(p.identAt).toLocaleDateString()}`:''}. It can be wrong; a clean, close photo of both sides helps.</p></div>`}
-async function identifyFind(p,el,blob,ctx,after){
+async function identifyFind(p,el,blobs,ctx,after){blobs=[].concat(blobs).filter(Boolean).slice(0,4);
   if(!isPro()&&!scoutCode()){el.innerHTML='<p class="note">Identify is part of OldGround Pro. Your find is saved either way.</p>';return}
   if(!navigator.onLine){el.innerHTML='<p class="note">No signal right now. Your find is saved: open it from the Log later and tap Identify.</p>';return}
   el.innerHTML='<p class="note"><b>Looking at your find…</b> This takes a few seconds.</p><div class="bar2"><i style="width:100%;animation:scpulse 1.4s ease-in-out infinite"></i></div>';
-  try{const r=await shrink(blob,1024),b64=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]);fr.onerror=rej;fr.readAsDataURL(r.blob)});
-    const res=await fetch(IDENT_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:b64,lat:p.lat,lng:p.lng,depth:ctx.depth??p.depth,vdi:ctx.vdi??p.vdi,note:ctx.note||'',code:scoutCode()})});
+  try{const b64s=[];for(const b of blobs){const r=await shrink(b,1024);b64s.push(await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]);fr.onerror=rej;fr.readAsDataURL(r.blob)}))}
+    const res=await fetch(IDENT_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({images:b64s,lat:p.lat,lng:p.lng,depth:ctx.depth??p.depth,vdi:ctx.vdi??p.vdi,note:ctx.note||'',code:scoutCode()})});
     const o=await res.json();
     if(!res.ok){el.innerHTML=`<p class="note">${esc(o.error==='pro_required'?'Identify is part of OldGround Pro. Your find is saved either way.':o.message||'Identify could not answer just now.')}</p>`;return}
     p.ident=o.ident;p.identAt=Date.now();renderIdent(p,el);if(after)await after()}
@@ -1335,7 +1366,7 @@ async function renderLog(){const l=$('#logList');$('#logTools').hidden=logView!=
     $('#logCats').querySelectorAll('button').forEach(b=>b.onclick=()=>{logCat=b.dataset.c;renderLog()});
     const txt=p=>[p.name,p.notes,p.cat,p.ident&&p.ident.name,p.ident&&p.ident.era,(propAt(L.latLng(p.lat,p.lng))||{}).name].join(' ').toLowerCase();
     const s=[...pins].filter(p=>(!logCat||(logCat==='Leads'?p.type==='lead':p.type==='find'&&(p.cat||'Unsorted')===logCat))&&(!logQ||txt(p).includes(logQ))).sort((a,b)=>b.created-a.created);
-    l.innerHTML=s.length?s.map(p=>`<li data-id="${esc(p.id)}">${p.photo?`<img class="thumb" src="${photoUrl(p)}" alt="">`:`<div class="thumb" style="display:grid;place-items:center"><div class="pin ${p.type}" style="transform:rotate(-45deg) scale(.8)"></div></div>`}<div class="t"><b>${esc(p.name||(p.type==='find'?'Unnamed find':'Unnamed lead'))}</b><small>${p.type==='find'?esc(p.cat||'Find'):'Lead'} · ${new Date(p.created).toLocaleDateString()}${p.depth!=null?` · ${esc(p.depth)} cm`:''}${p.vdi?` · ID ${esc(p.vdi)}`:''}${p.strat&&stratById[p.strat]?` · ${esc(stratById[p.strat].title)}`:''}</small></div><button class="ghost" data-a="go">Go</button></li>`).join('')
+    l.innerHTML=s.length?s.map(p=>`<li data-id="${esc(p.id)}">${p.photo?`<img class="thumb" src="${photoUrl(p)}" alt="">`:`<div class="thumb" style="display:grid;place-items:center"><div class="pin ${p.type}" style="transform:rotate(-45deg) scale(.8)"></div></div>`}<div class="t"><b>${esc(p.name||(p.type==='find'?'Unnamed find':'Unnamed lead'))}</b><small>${p.type==='find'?esc(p.cat||'Find'):'Lead'} · ${new Date(p.created).toLocaleDateString()}${p.depth!=null?` · ${esc(p.depth)} cm`:''}${p.vdi?` · ID ${esc(p.vdi)}`:''}${p.more&&p.more.length?` · ${p.more.length+1} photos`:''}${p.strat&&stratById[p.strat]?` · ${esc(stratById[p.strat].title)}`:''}</small></div><button class="ghost" data-a="go">Go</button></li>`).join('')
       :`<li class="empty">${pins.length?'Nothing matches. Try another word or category.':'Nothing logged yet. Tap Snap a find (or press and hold the Finds log button) to photograph a find: it\'s saved with the time and your GPS spot in one tap. Or tap Pin to mark a lead (old house site, school, crossroads) from the old map.'}</li>`;
     l.querySelectorAll('li[data-id]').forEach(li=>{const p=pins.find(x=>x.id===li.dataset.id);li.querySelector('[data-a=go]').onclick=()=>{closeSheets();map.setView([p.lat,p.lng],19)};li.querySelector('.t').onclick=()=>openPin(p,{fromLog:true});const th=li.querySelector('.thumb');if(th)th.onclick=()=>openPin(p,{fromLog:true})})}
   else{const tr=(await all('tracks')).sort((a,b)=>b.start-a.start);
@@ -1634,7 +1665,6 @@ const viewer=(()=>{const v=$('#viewer'),img=v.querySelector('img');let s=1,x=0,y
   addEventListener('keydown',e=>{if(e.key==='Escape'&&!v.hidden)close()});
   return{open,close}})();
 $('#pTop').onclick=()=>viewer.open($('#pTop').src);
-$('#pPhotoPrev').onclick=()=>{if($('#pPhotoPrev').src)viewer.open($('#pPhotoPrev').src)};
 
 /* ---------- Home screen (Treasure Portal) and guided tour ---------- */
 const AV_EMO=['🧭','⛏️','🪙','🗝️','🏺','🤠','🦅','🐺','🍁','⚓','🔦','🛡️'];
