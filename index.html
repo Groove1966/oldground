@@ -267,7 +267,7 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
     <input id="mapFile" type="file" accept="image/*" hidden>
     <ul class="list" id="mapList"></ul>
     <label>Modern base map (always at the bottom)</label>
-    <div class="seg" id="baseSeg"><button data-b="sat" aria-pressed="true">Satellite</button><button data-b="street" aria-pressed="false">Map</button><button data-b="topo" aria-pressed="false">Topo</button></div>
+    <div class="seg" id="baseSeg"><button data-b="sat" aria-pressed="true">Satellite</button><button data-b="street" aria-pressed="false">Map</button><button data-b="topo" aria-pressed="false">Topo</button><button data-b="photo" aria-pressed="false">Ontario photo</button></div>
     <label>My 3-hour hunting zone outline</label>
     <div class="seg" id="zoneSeg"><button data-v="1" aria-pressed="true">Show</button><button data-v="0" aria-pressed="false">Hide</button></div>
     <label>Town and road names on the map</label>
@@ -477,28 +477,34 @@ const FallbackTiles=L.TileLayer.extend({
 const SAT_URL='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 const MAPS_HOST='https://maps.oldground.workers.dev';
 const BASE_URL=`${MAPS_HOST}/base/{z}/{x}/{y}.mvt`;
+const PHOTO_URL='https://ws.lioservices.lrc.gov.on.ca/arcgis2/rest/services/LIO_Imagery/Ontario_Imagery_Web_Map_Service/MapServer/tile/{z}/{y}/{x}';
 const TOPO_URL='https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}';
 const bases={
   sat:new FallbackTiles(SAT_URL,{maxNativeZoom:19,maxZoom:21,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}),
   // our own street map: OpenStreetMap data (ODbL) for southern Ontario, served from our map server, drawn on the phone
   street:protomapsL.leafletLayer({url:BASE_URL,flavor:'light',lang:'en',maxDataZoom:15,maxZoom:21,attribution:'Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · <a href="https://protomaps.com" target="_blank" rel="noopener">Protomaps</a>'}),
-  topo:new FallbackTiles(TOPO_URL,{maxNativeZoom:19,maxZoom:21,attribution:'Tiles © Esri'})
+  topo:new FallbackTiles(TOPO_URL,{maxNativeZoom:19,maxZoom:21,attribution:'Tiles © Esri'}),
+  // Ontario's own air photos (SWOOP 2025 etc.), open data under the Open Government Licence – Ontario
+  photo:new FallbackTiles(PHOTO_URL,{maxNativeZoom:19,maxZoom:21,attribution:'Air photos: Ontario Ministry of Natural Resources (OGL-Ontario)'})
 };
 if(!PERSONAL){delete bases.sat;delete bases.topo}  // Esri's terms don't allow these in a paid app
-let baseKey=ls.get('base','sat');if(!bases[baseKey])baseKey=Object.keys(bases)[0];
+let baseKey=ls.get('base',PERSONAL?'sat':'photo');if(!bases[baseKey])baseKey=Object.keys(bases)[0];
 bases[baseKey].addTo(map);
 function setBase(k){if(!bases[k])return;map.removeLayer(bases[baseKey]);baseKey=k;bases[k].addTo(map);bases[k].bringToBack();ls.set('base',k);
-  $('#baseBtn').textContent={sat:'SAT',street:'MAP',topo:'TOPO'}[k];$$('#baseSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.b===k))}
+  $('#baseBtn').textContent={sat:'SAT',street:'MAP',topo:'TOPO',photo:'PHOTO'}[k];$$('#baseSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.b===k))}
 setBase(baseKey);
-$('#baseBtn').onclick=()=>{const ks=Object.keys(bases);setBase(ks[(ks.indexOf(baseKey)+1)%ks.length])};
+$('#baseBtn').onclick=()=>{const ks=PERSONAL?Object.keys(bases):['photo','street'];setBase(ks[(ks.indexOf(baseKey)+1)%ks.length])};
 $$('#baseSeg button').forEach(b=>b.onclick=()=>setBase(b.dataset.b));
 const LBL_URLS=['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
   'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'];
 function labelLayer(m){if(!m.getPane('labels')){const p=m.createPane('labels');p.style.zIndex=465;p.style.pointerEvents='none'}
   return L.layerGroup(LBL_URLS.map(u=>new FallbackTiles(u,{pane:'labels',maxNativeZoom:19,maxZoom:21})))}
-const mainLabels=labelLayer(map);
+// public edition: road and town names drawn from our own OpenStreetMap tiles, on top of the photos
+function osmLabels(){if(!map.getPane('labels')){const p=map.createPane('labels');p.style.zIndex=465;p.style.pointerEvents='none'}
+  const l=protomapsL.leafletLayer({url:BASE_URL,flavor:'dark',lang:'en',maxDataZoom:15,maxZoom:21,pane:'labels',attribution:''});l.paintRules=[];l.backgroundColor=undefined;return l}
+const mainLabels=PERSONAL?labelLayer(map):osmLabels();
 function setLabels(on){on?mainLabels.addTo(map):mainLabels.remove();ls.set('labels',on);$$('#lblSeg button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.v==='1')===on))}
-setLabels(PERSONAL&&ls.get('labels',false));
+setLabels(ls.get('labels',!PERSONAL));
 $$('#lblSeg button').forEach(b=>b.onclick=()=>setLabels(b.dataset.v==='1'));
 
 /* ---------- Search: runs on the phone, works offline ----------
@@ -1161,9 +1167,9 @@ $('#betaGo').onclick=async()=>{const c=$('#betaCode').value.toUpperCase().replac
   if(BETA.includes(await sha256('oldground-beta:'+c))){ls.set('pro',{ok:true,via:'beta',at:Date.now()});toast('Pro unlocked. Welcome to the beta!');setTimeout(()=>location.reload(),1200)}
   else toast('That code doesn\'t match. Check the letters and try again.')};
 const planBtn=$('#planBtn');planBtn.textContent=PERSONAL?'Personal edition · everything unlocked':isPro()?'OldGround Pro (beta)':'Free plan · See what Pro adds';planBtn.onclick=()=>openPro();
-if(!PERSONAL){$('#baseBtn').hidden=true;['#baseSeg','#lblSeg'].forEach(q=>{const el=$(q);el.hidden=true;if(el.previousElementSibling&&el.previousElementSibling.tagName==='LABEL')el.previousElementSibling.hidden=true});
+if(!PERSONAL){$$('#baseSeg [data-b=sat],#baseSeg [data-b=topo]').forEach(b=>b.hidden=true);$('#baseSeg [data-b=photo]').textContent='Photo';
   const lsg=$('#lSeg');lsg.querySelector('[data-l=sat]').textContent='Map only';lsg.querySelector('[data-l=lidar]').textContent='+ LiDAR and shade';lsg.querySelectorAll('[data-l=both],[data-l=all]').forEach(b=>b.hidden=true);
-  $('#offIntro').textContent='Frame the area you\'ll hunt on screen, then save it here so the map works with no signal. The street map always comes along, ready-made topo maps you\'ve added come too, and you can add LiDAR and shade.'}
+  $('#offIntro').textContent='Frame the area you\'ll hunt on screen, then save it here so the map works with no signal. The street map always comes along, ready-made topo maps you\'ve added come too, and you can add LiDAR and shade. Ontario air photos can\'t be saved for offline yet.'}
 // free plan: a dashed outline shows the sample area whenever a Pro layer is on
 let freeBox=null;function freeOutline(){if(isPro())return;const on=stack.some(e=>e.vis&&(e.id==='lidar'||e.id==='shade'||isTopo(e.id)));
   if(on&&!freeBox)freeBox=L.rectangle(FREE_AREA,{color:'#ff5a36',weight:1.5,dashArray:'6 6',fill:false,interactive:false}).addTo(map);else if(!on&&freeBox){freeBox.remove();freeBox=null}}
