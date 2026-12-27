@@ -70,7 +70,7 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 .ghost{min-height:44px;border-radius:12px;background:rgba(255,255,255,.08);padding:0 14px;font-weight:600}
 .danger{color:#ff8a7a}
 label{display:block;font-size:13px;color:var(--dim);margin:12px 0 5px}
-input[type=text],input[type=number],input[type=tel],input[type=email],input[type=date],textarea,select{min-height:46px;-webkit-appearance:none;appearance:none;width:100%;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--line);background:#121211}
+input[type=text],#logQ,input[type=number],input[type=tel],input[type=email],input[type=date],textarea,select{min-height:46px;-webkit-appearance:none;appearance:none;width:100%;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--line);background:#121211}
 textarea{min-height:80px;resize:vertical}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .list{list-style:none;margin:0;padding:0}
@@ -102,6 +102,13 @@ textarea{min-height:80px;resize:vertical}
 .gps{width:20px;height:20px;border-radius:50%;background:var(--acc2);border:3px solid #fff;box-shadow:0 0 0 6px rgba(58,160,255,.25)}
 .pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.5)}
 .pin.find{background:#e8b923}.pin.lead{background:#b05cff}
+#snapBtn{position:absolute;right:6px;top:-70px;width:58px;height:58px;border-radius:50%;background:#ff5a36;color:#fff;border:2px solid #fff;box-shadow:0 3px 12px rgba(0,0,0,.5);display:grid;place-items:center;padding:0}
+#snapBtn svg{width:28px;height:28px;stroke:#fff;fill:none;stroke-width:2}
+.cats{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.cats button{padding:7px 11px;border-radius:999px;font-size:14px;background:var(--card,#2a2824);color:inherit;border:1px solid rgba(255,255,255,.12)}
+.cats button[aria-pressed=true]{background:#ff5a36;color:#fff;border-color:#ff5a36}
+.fphoto{width:100%;max-height:46vh;object-fit:contain;border-radius:12px;background:#000;display:block}
+.ident{background:rgba(255,90,54,.08);border:1px solid rgba(255,90,54,.35);border-radius:12px;padding:10px 12px;margin-top:10px}.ident h4{margin:0 0 4px}.ident p{margin:6px 0}.ident ul{margin:4px 0 6px;padding-left:20px}
+.ident .warn{color:#ffb4a3;font-weight:600}
 .hist-img{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;user-select:none;max-width:none!important;image-rendering:auto}
 .olbl{background:none;border:0}.olbl span{display:block;transform:translate(-50%,-50%);white-space:nowrap;font:600 11px/1.15 system-ui;color:#3b2a12;text-shadow:0 0 3px #fff8e6,0 0 3px #fff8e6,0 0 2px #fff8e6;text-align:center;pointer-events:none}
 .olbl small{display:block;font-weight:500;font-size:9px;color:#6b5634}
@@ -249,6 +256,8 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
 </div>
 
 <div id="dock" class="panel">
+  <button id="snapBtn" aria-label="Snap a find: take a photo and log it here"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+  <input id="snapCam" type="file" accept="image/*" capture="environment" hidden><input id="snapLib" type="file" accept="image/*" hidden>
   <div class="slider"><b>Now</b><input id="op" type="range" min="0" max="100" value="70" aria-label="Old map opacity"><b id="thenLbl">Then</b><button class="swbtn" id="swBtn" aria-pressed="false" aria-label="Swipe compare"><svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M8 8l-4 4 4 4"/><path d="M16 8l4 4-4 4"/></svg></button></div>
   <div id="readout">No GPS fix yet</div>
   <div class="btns">
@@ -306,6 +315,11 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
   <div class="body" id="oldBody"></div>
 </section>
 
+<section id="findSheet" class="sheet" aria-label="Find logged">
+  <header><h2>Find logged ✓</h2><button class="x" data-close>Done</button></header>
+  <div class="body" id="findBody"></div>
+</section>
+
 <!-- Pin sheet -->
 <section id="pinSheet" class="sheet" aria-label="Pin details">
   <header><h2 id="pinTitle">New pin</h2><button class="x" data-close>Cancel</button></header>
@@ -317,11 +331,13 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
       <div style="flex:1"><label for="pDepth">Depth (cm)</label><input id="pDepth" type="number" inputmode="decimal"></div>
       <div style="flex:1"><label for="pVdi">Target ID</label><input id="pVdi" type="text" inputmode="numeric"></div>
     </div>
+    <label>Category</label><div class="cats" id="pCats"></div>
     <label for="pStrat">Strategy</label><select id="pStrat"></select>
     <details id="pSigns"><summary>Woods signs (forest forensics)</summary><div id="signList"></div><p id="signRead"></p></details>
     <label for="pNotes">Notes</label><textarea id="pNotes" placeholder="Soil, signal, which map showed it…"></textarea>
     <label>Photo</label>
-    <div class="row"><img id="pPhotoPrev" class="thumb" alt="" hidden><label class="ghost" style="display:inline-flex;align-items:center;margin:0;color:var(--ink)">Take or choose photo<input id="pPhoto" type="file" accept="image/*" capture="environment" hidden></label></div>
+    <div class="row"><img id="pPhotoPrev" class="thumb" alt="" hidden><label class="ghost" style="display:inline-flex;align-items:center;margin:0;color:var(--ink)">Take or choose photo<input id="pPhoto" type="file" accept="image/*" capture="environment" hidden></label><button class="ghost" id="pIdentBtn" hidden>🔍 Identify it</button></div>
+    <div id="pIdent"></div>
     <div class="row" style="margin-top:18px"><button class="primary" id="pSave">Save pin</button><button class="ghost danger" id="pDelete" hidden>Delete</button></div>
   </div>
 </section>
@@ -331,6 +347,11 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
   <header><h2>Log</h2><button class="x" data-close>Done</button></header>
   <div class="body">
     <div class="seg" id="logSeg"><button data-l="pins" aria-pressed="true">Finds &amp; leads</button><button data-l="tracks" aria-pressed="false">Tracks</button></div>
+    <div id="logTools">
+      <div class="row" style="margin-top:10px"><button class="primary" id="logSnap">📷 Snap a find</button><button class="ghost" id="logLib">Add from Photos</button></div>
+      <input id="logQ" type="search" placeholder="Search finds: cent, button, Smith farm…" autocomplete="off" style="margin-top:10px">
+      <div class="cats" id="logCats"></div>
+    </div>
     <ul class="list" id="logList"></ul>
     <div class="row" style="margin-top:14px"><button class="ghost" id="exportBtn">Export GeoJSON</button><button class="ghost" id="exportCsv">Export CSV</button></div>
     <button class="ghost" id="bkOpen" style="width:100%;margin-top:10px">Backup &amp; restore</button>
@@ -944,7 +965,7 @@ $('#recBtn').onclick=async()=>{const b=$('#recBtn');
 document.addEventListener('visibilitychange',async()=>{if(tracking&&document.visibilityState==='visible'&&!wake){try{wake=await navigator.wakeLock.request('screen')}catch(e){}}});
 
 /* ---------- Pins (finds + leads) ---------- */
-let pins=[],editing=null,pinType='find',photoBlob=null;const pinLayer=L.layerGroup().addTo(map);const pinUrls={};
+let pins=[],editing=null,pinType='find',photoBlob=null,pinCat='';const pinLayer=L.layerGroup().addTo(map);const pinUrls={};
 const pinIcon=t=>L.divIcon({className:'',html:`<div class="pin ${t}"></div>`,iconSize:[26,26],iconAnchor:[13,26]});
 function drawPins(){pinLayer.clearLayers();pins.forEach(p=>L.marker([p.lat,p.lng],{icon:pinIcon(p.type)}).on('click',()=>openPin(p)).addTo(pinLayer))}
 const photoUrl=p=>p.photo?(pinUrls[p.id]||(pinUrls[p.id]=URL.createObjectURL(p.photo))):'';
@@ -956,7 +977,8 @@ function openPin(p){editing=p;photoBlob=p.photo||null;setPinType(p.type);
   $('#pinWhere').textContent=`${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}${p.acc?` · GPS ±${Math.round(p.acc)} m`:(p.picked?' · picked on the map':' · map centre (no GPS fix)')}${mapName?` · old map: ${mapName}`:''}${(()=>{const pr=propAt(L.latLng(p.lat,p.lng));return pr?` · on ${pr.name}`:''})()}`;
   $('#pStrat').value=p.strat||'';setSigns(p.signs||[]);$('#pSigns').open=!!(p.signs&&p.signs.length)||stratSector(p.strat)==='forest';
   $('#pName').value=p.name||'';$('#pDepth').value=p.depth??'';$('#pVdi').value=p.vdi||'';$('#pNotes').value=p.notes||'';
-  const pv=$('#pPhotoPrev');pv.hidden=!p.photo;pv.src=photoUrl(p);$('#pDelete').hidden=!p.created;openSheet('#pinSheet')}
+  const pv=$('#pPhotoPrev');pv.hidden=!p.photo;pv.src=photoUrl(p);$('#pDelete').hidden=!p.created;
+  pinCat=p.cat||'';renderCats($('#pCats'),pinCat,c=>{pinCat=c});$('#pIdentBtn').hidden=!p.photo;renderIdent(p,$('#pIdent'));openSheet('#pinSheet')}
 /* ---------- Press and hold the map: Street View, pin, copy spot ---------- */
 const svUrl=ll=>`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${ll.lat.toFixed(6)},${ll.lng.toFixed(6)}`;
 const earthUrl=ll=>`https://earth.google.com/web/@${ll.lat.toFixed(6)},${ll.lng.toFixed(6)},350a,900d,35y,0h,55t,0r`;
@@ -974,13 +996,80 @@ map.on('click',e=>{if(!svPick)return;setPick(false);spotMenu(e.latlng)});
 map.on('contextmenu',e=>{setPick(false);spotMenu(e.latlng)});   // press and hold still works too
 $('#pinBtn').onclick=()=>{const ll=fix&&(Date.now()-fix.t<30000)?fix.ll:map.getCenter();
   openPin({id:uid(),lat:ll.lat,lng:ll.lng,acc:fix&&(Date.now()-fix.t<30000)?fix.acc:null,type:'find',mapId:focusMapId()})};
-$('#pPhoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const r=await shrink(f,1600);photoBlob=r.blob;const pv=$('#pPhotoPrev');pv.src=URL.createObjectURL(r.blob);pv.hidden=false}catch(err){toast('Could not read that photo')}};
-$('#pSave').onclick=async()=>{const p=editing;Object.assign(p,{type:pinType,name:$('#pName').value.trim(),depth:$('#pDepth').value===''?null:+$('#pDepth').value,vdi:$('#pVdi').value.trim(),notes:$('#pNotes').value.trim(),photo:photoBlob,strat:$('#pStrat').value||null,signs:getSigns()});
+$('#pPhoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const r=await shrink(f,1600);photoBlob=r.blob;const pv=$('#pPhotoPrev');pv.src=URL.createObjectURL(r.blob);pv.hidden=false;$('#pIdentBtn').hidden=false}catch(err){toast('Could not read that photo')}};
+$('#pIdentBtn').onclick=()=>{if(!photoBlob)return;const p=editing;identifyFind(p,$('#pIdent'),photoBlob,{depth:$('#pDepth').value,vdi:$('#pVdi').value.trim(),note:$('#pName').value.trim()},()=>{if(!$('#pName').value.trim()&&p.ident)$('#pName').value=p.ident.name;if(!pinCat&&p.ident){pinCat=p.ident.category;renderCats($('#pCats'),pinCat,c=>{pinCat=c})}})};
+$('#pSave').onclick=async()=>{const p=editing;Object.assign(p,{type:pinType,name:$('#pName').value.trim(),depth:$('#pDepth').value===''?null:+$('#pDepth').value,vdi:$('#pVdi').value.trim(),notes:$('#pNotes').value.trim(),photo:photoBlob,strat:$('#pStrat').value||null,signs:getSigns(),cat:pinType==='find'?pinCat:''});
   if(!p.created)p.created=Date.now();if(pinUrls[p.id]){URL.revokeObjectURL(pinUrls[p.id]);delete pinUrls[p.id]}
   try{await put('pins',p)}catch(err){toast('Could not save pin');return}
   if(!pins.includes(p))pins.push(p);drawPins();closeSheets();toast(p.type==='find'?'Find logged':'Lead saved')};
 $('#pDelete').onclick=async()=>{const b=$('#pDelete');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to delete';setTimeout(()=>{b.dataset.sure='';b.textContent='Delete'},3000);return}
   await del('pins',editing.id);pins=pins.filter(p=>p!==editing);drawPins();closeSheets()};
+
+/* ---------- Snap a find: photo + GPS + time in one tap, then optional category and Identify ---------- */
+const CATS=['Coins','Tokens & medals','Jewellery','Buttons','Buckles & clasps','Relics','Military','Tools & hardware','Toys','Trash','Other'];
+const IDENT_API=PERSONAL?'https://app.oldground.workers.dev/api/identify':'api/identify';
+function renderCats(el,cur,on){el.innerHTML=CATS.map(c=>`<button type="button" data-c="${esc(c)}" aria-pressed="${c===cur}">${esc(c)}</button>`).join('');
+  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const c=b.dataset.c===cur?'':b.dataset.c;cur=c;el.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===c));on(c)})}
+// GPS position and time taken from a JPEG's EXIF block (photos picked from the library; camera shots get live GPS instead)
+async function readExif(file){try{const v=new DataView(await file.slice(0,262144).arrayBuffer());if(v.getUint16(0)!==0xFFD8)return{};
+  let o=2;while(o<v.byteLength-4){const m=v.getUint16(o),len=v.getUint16(o+2);if(m===0xFFE1&&v.getUint32(o+4)===0x45786966){return parseTiff(v,o+10)}if((m&0xFF00)!==0xFF00)break;o+=2+len}}catch(e){}return{}}
+function parseTiff(v,t){const le=v.getUint16(t)===0x4949,u16=x=>v.getUint16(x,le),u32=x=>v.getUint32(x,le);
+  const ifd=off=>{const n=u16(t+off),out={};for(let i=0;i<n;i++){const e=t+off+2+i*12;out[u16(e)]={type:u16(e+2),count:u32(e+4),at:e+8}}return out};
+  const str=f=>{const p=f.count>4?t+u32(f.at):f.at;let s='';for(let i=0;i<f.count-1;i++)s+=String.fromCharCode(v.getUint8(p+i));return s};
+  const rat=(f,i)=>{const p=t+u32(f.at)+i*8;return u32(p)/u32(p+4)};
+  const r={},i0=ifd(u32(t+4));
+  if(i0[0x8769]){const ex=ifd(u32(i0[0x8769].at));if(ex[0x9003]){const m=str(ex[0x9003]).match(/(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/);if(m)r.time=new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+m[6]).getTime()}}
+  if(i0[0x8825]){const g=ifd(u32(i0[0x8825].at));if(g[2]&&g[4]){const dms=f=>rat(f,0)+rat(f,1)/60+rat(f,2)/3600;
+    let la=dms(g[2]),ln=dms(g[4]);if(g[1]&&str({...g[1],count:2})==='S')la=-la;if(g[3]&&str({...g[3],count:2})==='W')ln=-ln;if(la&&ln)r.lat=la,r.lng=ln}}
+  return r}
+function hereNow(wait){return new Promise(res=>{if(fix&&Date.now()-fix.t<60000)return res({lat:fix.ll.lat,lng:fix.ll.lng,acc:fix.acc});
+  if(!navigator.geolocation)return res(null);let done=false;const fin=x=>{if(!done){done=true;res(x)}};setTimeout(()=>fin(null),wait);
+  navigator.geolocation.getCurrentPosition(p=>fin({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy}),()=>fin(null),{enableHighAccuracy:true,timeout:wait,maximumAge:30000})})}
+async function logFind(file,camera){toast(camera?'Logging your find…':'Adding your photo…');
+  const ex=camera?{}:await readExif(file);let where=null;
+  if(!camera&&ex.lat!=null)where={lat:ex.lat,lng:ex.lng,acc:null,fromPhoto:true};
+  if(!where)where=await hereNow(camera?10000:3000);
+  let r;try{r=await shrink(file,1600)}catch(e){toast('Could not read that photo');return}
+  const c=map.getCenter(),t=camera?Date.now():(ex.time||file.lastModified||Date.now());
+  const p={id:uid(),type:'find',lat:where?where.lat:c.lat,lng:where?where.lng:c.lng,acc:where&&where.acc||null,picked:!where,fromPhoto:!!(where&&where.fromPhoto),
+    photo:r.blob,created:t,cat:'',name:'',mapId:focusMapId()};
+  try{await put('pins',p)}catch(e){toast('Could not save the find');return}
+  pins.push(p);drawPins();if(!camera||!where)map.setView([p.lat,p.lng],Math.max(map.getZoom(),17));
+  openFind(p)}
+function whereText(p){return p.acc?`GPS ±${Math.round(p.acc)} m`:p.fromPhoto?'location from the photo':p.picked?'no GPS: placed at the middle of your map':'picked on the map'}
+function openFind(p){const b=$('#findBody');
+  b.innerHTML=`<img class="fphoto" src="${photoUrl(p)}" alt="Your find">
+    <p class="note" style="margin:8px 0 0"><b>${new Date(p.created).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})}</b> · ${esc(whereText(p))}<br>${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}${(()=>{const pr=propAt(L.latLng(p.lat,p.lng));return pr?` · on ${esc(pr.name)}`:''})()}</p>
+    ${p.picked?'<p class="sc-note">No GPS fix, so the pin is at the middle of your map. Open the find from the Log to add details; turn on Locate before the next one.</p>':''}
+    <label>What kind of find? (optional)</label><div class="cats" id="fCats"></div>
+    <div class="row"><button class="primary" id="fIdent">🔍 Identify it</button><button class="ghost" id="fEdit">Add details</button></div>
+    <div id="fIdentOut"></div>`;
+  const save=async()=>{try{await put('pins',p)}catch(e){}};
+  renderCats($('#fCats'),p.cat||'',async c=>{p.cat=c;await save()});
+  $('#fEdit').onclick=()=>openPin(p);
+  $('#fIdent').onclick=()=>identifyFind(p,$('#fIdentOut'),p.photo,{},async()=>{if(!p.name&&p.ident)p.name=p.ident.name;if(!p.cat&&p.ident){p.cat=p.ident.category;renderCats($('#fCats'),p.cat,async c=>{p.cat=c;await save()})}await save()});
+  renderIdent(p,$('#fIdentOut'));openSheet('#findSheet')}
+function renderIdent(p,el){const r=p.ident;if(!r){el.innerHTML='';return}
+  el.innerHTML=`<div class="ident"><h4>${esc(r.name)} <small style="font-weight:400">· ${esc(r.category)} · ${esc(r.confidence)} confidence</small></h4>
+    ${r.era&&r.era!=='unknown'?`<p><small>Likely date:</small> ${esc(r.era)}</p>`:''}<p>${esc(r.description)}</p>
+    ${(r.check||[]).length?`<p><small>To confirm, check:</small></p><ul>${r.check.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
+    ${r.care?`<p><small>Care:</small> ${esc(r.care)}</p>`:''}${r.caution?`<p class="warn">⚠ ${esc(r.caution)}</p>`:''}
+    <p class="sc-fine" style="margin-bottom:0">A first guess by AI from your photo${p.identAt?`, ${new Date(p.identAt).toLocaleDateString()}`:''}. It can be wrong; a clean, close photo of both sides helps.</p></div>`}
+async function identifyFind(p,el,blob,ctx,after){
+  if(!isPro()&&!scoutCode()){el.innerHTML='<p class="note">Identify is part of OldGround Pro. Your find is saved either way.</p>';return}
+  if(!navigator.onLine){el.innerHTML='<p class="note">No signal right now. Your find is saved: open it from the Log later and tap Identify.</p>';return}
+  el.innerHTML='<p class="note"><b>Looking at your find…</b> This takes a few seconds.</p><div class="bar2"><i style="width:100%;animation:scpulse 1.4s ease-in-out infinite"></i></div>';
+  try{const r=await shrink(blob,1024),b64=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]);fr.onerror=rej;fr.readAsDataURL(r.blob)});
+    const res=await fetch(IDENT_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:b64,lat:p.lat,lng:p.lng,depth:ctx.depth??p.depth,vdi:ctx.vdi??p.vdi,note:ctx.note||'',code:scoutCode()})});
+    const o=await res.json();
+    if(!res.ok){el.innerHTML=`<p class="note">${esc(o.error==='pro_required'?'Identify is part of OldGround Pro. Your find is saved either way.':o.message||'Identify could not answer just now.')}</p>`;return}
+    p.ident=o.ident;p.identAt=Date.now();renderIdent(p,el);if(after)await after()}
+  catch(e){el.innerHTML='<p class="note">Identify could not answer just now (no connection?). Your find is saved: try again from the Log.</p>'}}
+$('#snapBtn').onclick=()=>$('#snapCam').click();
+$('#logSnap').onclick=()=>$('#snapCam').click();
+$('#logLib').onclick=()=>$('#snapLib').click();
+$('#snapCam').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)logFind(f,true)};
+$('#snapLib').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)logFind(f,false)};
 
 /* ---------- Field guide: sectors and strategies ---------- */
 const G=window.OG_GUIDE||{strategies:[],sectors:[],signs:[],rules:[]};
@@ -1161,11 +1250,19 @@ $('#propCsv').onclick=()=>{const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
 /* ---------- Log + export ---------- */
 let logView='pins';
 $$('#logSeg button').forEach(b=>b.onclick=()=>{logView=b.dataset.l;$$('#logSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderLog()});
-async function renderLog(){const l=$('#logList');
-  if(logView==='pins'){const s=[...pins].sort((a,b)=>b.created-a.created);
-    l.innerHTML=s.length?s.map(p=>`<li data-id="${esc(p.id)}">${p.photo?`<img class="thumb" src="${photoUrl(p)}" alt="">`:`<div class="thumb" style="display:grid;place-items:center"><div class="pin ${p.type}" style="transform:rotate(-45deg) scale(.8)"></div></div>`}<div class="t"><b>${esc(p.name||(p.type==='find'?'Unnamed find':'Unnamed lead'))}</b><small>${p.type==='find'?'Find':'Lead'} · ${new Date(p.created).toLocaleDateString()}${p.depth!=null?` · ${esc(p.depth)} cm`:''}${p.vdi?` · ID ${esc(p.vdi)}`:''}${p.strat&&stratById[p.strat]?` · ${esc(stratById[p.strat].title)}`:''}</small></div><button class="ghost" data-a="go">Go</button></li>`).join('')
-      :`<li class="empty">Nothing logged yet. Tap Pin to drop a find at your GPS spot, or mark a lead (old house site, school, crossroads) from the old map.</li>`;
-    l.querySelectorAll('li[data-id]').forEach(li=>{const p=pins.find(x=>x.id===li.dataset.id);li.querySelector('[data-a=go]').onclick=()=>{closeSheets();map.setView([p.lat,p.lng],19)};li.querySelector('.t').onclick=()=>openPin(p)})}
+let logCat='',logQ='';
+$('#logQ').oninput=e=>{logQ=e.target.value.trim().toLowerCase();renderLog()};
+async function renderLog(){const l=$('#logList');$('#logTools').hidden=logView!=='pins';
+  if(logView==='pins'){
+    const cnt={};pins.forEach(p=>{const k=p.type==='lead'?'Leads':(p.cat||'Unsorted');cnt[k]=(cnt[k]||0)+1});
+    const keys=[...CATS,'Unsorted','Leads'].filter(k=>cnt[k]);if(logCat&&!cnt[logCat])logCat='';
+    $('#logCats').innerHTML=pins.length?[`<button type="button" data-c="" aria-pressed="${!logCat}">All ${pins.length}</button>`,...keys.map(k=>`<button type="button" data-c="${esc(k)}" aria-pressed="${k===logCat}">${esc(k)} ${cnt[k]}</button>`)].join(''):'';
+    $('#logCats').querySelectorAll('button').forEach(b=>b.onclick=()=>{logCat=b.dataset.c;renderLog()});
+    const txt=p=>[p.name,p.notes,p.cat,p.ident&&p.ident.name,p.ident&&p.ident.era,(propAt(L.latLng(p.lat,p.lng))||{}).name].join(' ').toLowerCase();
+    const s=[...pins].filter(p=>(!logCat||(logCat==='Leads'?p.type==='lead':p.type==='find'&&(p.cat||'Unsorted')===logCat))&&(!logQ||txt(p).includes(logQ))).sort((a,b)=>b.created-a.created);
+    l.innerHTML=s.length?s.map(p=>`<li data-id="${esc(p.id)}">${p.photo?`<img class="thumb" src="${photoUrl(p)}" alt="">`:`<div class="thumb" style="display:grid;place-items:center"><div class="pin ${p.type}" style="transform:rotate(-45deg) scale(.8)"></div></div>`}<div class="t"><b>${esc(p.name||(p.type==='find'?'Unnamed find':'Unnamed lead'))}</b><small>${p.type==='find'?esc(p.cat||'Find'):'Lead'} · ${new Date(p.created).toLocaleDateString()}${p.depth!=null?` · ${esc(p.depth)} cm`:''}${p.vdi?` · ID ${esc(p.vdi)}`:''}${p.strat&&stratById[p.strat]?` · ${esc(stratById[p.strat].title)}`:''}</small></div><button class="ghost" data-a="go">Go</button></li>`).join('')
+      :`<li class="empty">${pins.length?'Nothing matches. Try another word or category.':'Nothing logged yet. Tap the orange camera to photograph a find: it\'s saved with the time and your GPS spot in one tap. Or tap Pin to mark a lead (old house site, school, crossroads) from the old map.'}</li>`;
+    l.querySelectorAll('li[data-id]').forEach(li=>{const p=pins.find(x=>x.id===li.dataset.id);li.querySelector('[data-a=go]').onclick=()=>{closeSheets();map.setView([p.lat,p.lng],19)};li.querySelector('.t').onclick=()=>openPin(p);const th=li.querySelector('img.thumb');if(th)th.onclick=()=>openFind(p)})}
   else{const tr=(await all('tracks')).sort((a,b)=>b.start-a.start);
     l.innerHTML=tr.length?tr.map(t=>{let d=0;for(let i=1;i<t.points.length;i++)d+=dist(t.points[i-1],t.points[i]);const mins=Math.round(((t.end||t.start)-t.start)/60000);
       return `<li data-id="${esc(t.id)}"><div class="t"><b>${new Date(t.start).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})}</b><small>${d<1000?Math.round(d)+' m':(d/1000).toFixed(2)+' km'} · ${mins} min</small></div><button class="ghost" data-a="show">Show</button><button class="ghost danger" data-a="del">Delete</button></li>`}).join('')
@@ -1310,9 +1407,9 @@ $('#bkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
 async function unpackAsync(rec,h){const need=[];unpackVal(rec,i=>{need.push(i);return null});const got={};
   for(const i of need)got[i]=new Blob([await h.blob(i).arrayBuffer()],{type:h.blobs[i].type}); // copy out of the file so saved data doesn't depend on it
   return unpackVal(rec,i=>got[i])}
-$('#exportBtn').onclick=()=>download(`oldground-pins-${new Date().toLocaleDateString('en-CA')}.geojson`,JSON.stringify({type:'FeatureCollection',features:pins.map(p=>({type:'Feature',geometry:{type:'Point',coordinates:[p.lng,p.lat]},properties:{type:p.type,name:p.name,depth_cm:p.depth,target_id:p.vdi,notes:p.notes,gps_accuracy_m:p.acc,map:(maps.find(m=>m.id===p.mapId)||{}).name||null,created:new Date(p.created).toISOString()}}))},null,1),'application/geo+json');
+$('#exportBtn').onclick=()=>download(`oldground-pins-${new Date().toLocaleDateString('en-CA')}.geojson`,JSON.stringify({type:'FeatureCollection',features:pins.map(p=>({type:'Feature',geometry:{type:'Point',coordinates:[p.lng,p.lat]},properties:{type:p.type,category:p.cat||null,name:p.name,identified_as:p.ident?p.ident.name:null,depth_cm:p.depth,target_id:p.vdi,notes:p.notes,gps_accuracy_m:p.acc,map:(maps.find(m=>m.id===p.mapId)||{}).name||null,created:new Date(p.created).toISOString()}}))},null,1),'application/geo+json');
 $('#exportCsv').onclick=()=>{const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
-  download(`oldground-pins-${new Date().toLocaleDateString('en-CA')}.csv`,['type,name,lat,lng,depth_cm,target_id,notes,gps_accuracy_m,created',...pins.map(p=>[p.type,p.name,p.lat.toFixed(7),p.lng.toFixed(7),p.depth,p.vdi,p.notes,p.acc&&Math.round(p.acc),new Date(p.created).toISOString()].map(q).join(','))].join('\n'),'text/csv')};
+  download(`oldground-pins-${new Date().toLocaleDateString('en-CA')}.csv`,['type,category,name,identified_as,lat,lng,depth_cm,target_id,notes,gps_accuracy_m,created',...pins.map(p=>[p.type,p.cat||'',p.name,p.ident?p.ident.name:'',p.lat.toFixed(7),p.lng.toFixed(7),p.depth,p.vdi,p.notes,p.acc&&Math.round(p.acc),new Date(p.created).toISOString()].map(q).join(','))].join('\n'),'text/csv')};
 
 /* ---------- Offline areas: download tiles into the service worker's cache ---------- */
 const TILE_CACHE='og-tiles-v1',MIN_Z=10,MAX_TILES=40000,EST_KB={sat:22,topo:14};
