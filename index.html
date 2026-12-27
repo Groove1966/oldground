@@ -502,11 +502,11 @@ function labelLayer(m){if(!m.getPane('labels')){const p=m.createPane('labels');p
 // public edition: road and town names drawn from our own OpenStreetMap tiles, on top of the photos
 function osmLabels(){if(!map.getPane('labels')){const p=map.createPane('labels');p.style.zIndex=465;p.style.pointerEvents='none'}
   const l=protomapsL.leafletLayer({url:BASE_URL,flavor:'dark',lang:'en',maxDataZoom:15,maxZoom:21,pane:'labels',attribution:''});l.paintRules=[];l.backgroundColor=undefined;
-  // the dark style's labels are grey; on photos they need white text with a solid black outline (water names light blue)
+  // the dark style's labels are grey; on photos they need white text with a solid black outline (water names sky blue)
   const tint=(o,c,seen=new Set())=>{if(!o||typeof o!=='object'||seen.has(o))return;seen.add(o);
     if(o.fill&&'str' in o.fill){o.fill.str=c;if(o.stroke&&'str' in o.stroke)o.stroke.str='#000000';if(typeof o.width==='object'&&o.width&&'value' in o.width)o.width.value=1.5}
     Object.values(o).forEach(v=>tint(v,c,seen))};
-  l.labelRules.forEach(r=>tint(r.symbolizer,r.dataLayer==='water'?'#bfe6ff':'#ffffff'));return l}
+  l.labelRules.forEach(r=>tint(r.symbolizer,r.dataLayer==='water'?'#7cc4ff':'#ffffff'));return l}
 const mainLabels=PERSONAL?labelLayer(map):osmLabels();
 function setLabels(on){on?mainLabels.addTo(map):mainLabels.remove();ls.set('labels',on);$$('#lblSeg button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.v==='1')===on))}
 setLabels(ls.get('labels',!PERSONAL));
