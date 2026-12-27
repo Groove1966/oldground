@@ -637,6 +637,15 @@ function wmsUrl(x,y,z){const sz=2*HALF/2**z,x0=-HALF+x*sz,y1=HALF-y*sz;let bb;
   else bb=[x0,y1-sz,x0+sz,y1].map(v=>v.toFixed(2));
   return `${LIDAR_WMS}?service=WMS&version=1.3.0&request=GetMap&layers=${encodeURIComponent(lidarCfg.layer)}&styles=&format=image%2Fpng&transparent=true&crs=${lidarCfg.crs}&width=512&height=512&bbox=${bb.join(',')}`}
 let lidarOk=0,lidarErr=0,lidarWarned=false;
+/* ---------- Air photos by year: Ontario's open imagery (OGL-Ontario) ----------
+   2025: the fast cached provincial tiles. Older flights: drawn on request by Ontario's imagery data service. */
+const GEO_IMG='https://ws.geoservices.lrc.gov.on.ca/arcgis5/rest/services/AerialImagery/GEO_Imagery_Data_Service_';
+const airPhotoUrl=svc=>(x,y,z)=>{const sz=2*HALF/2**z,x0=-HALF+x*sz,y1=HALF-y*sz;
+  return `${GEO_IMG}${svc}/ImageServer/exportImage?bbox=${[x0,y1-sz,x0+sz,y1].map(v=>v.toFixed(2)).join(',')}&bboxSR=3857&imageSR=3857&size=256,256&format=jpg&bandIds=0,1,2&f=image`};
+const PHOTO_YEARS=[
+  {id:'ph2015',y:2015,svc:'2013to2017',sub:'Ontario air photo, spring 2015 across Wellington and the southwest (2013–2014 flights farther east). Open data from Geospatial Ontario.'},
+  {id:'ph2025',y:2025,url:PHOTO_URL,sub:'Ontario air photo, spring 2025 across Wellington and the southwest (2023–2024 flights farther east). Open data from Geospatial Ontario.'}];
+const isPhoto=id=>String(id).startsWith('ph');
 const OVL={
   lidar:{name:'LiDAR bare earth',chip:'LiDAR',sub:'Natural Resources Canada, about 1 m detail where flown. Blank = not flown yet. Straight lines, squares and hollows are lanes, foundations and cellar holes.',
     make:()=>new FallbackTiles('',{urlFn:wmsUrl,maxNativeZoom:LIDAR_MAXZ,maxZoom:21,...freeBounds(),attribution:'LiDAR © NRCan (OGL-Canada)'})
@@ -690,6 +699,9 @@ function lotInfo(c,l,tn,ll){const el=document.createElement('div');
   const pop=L.popup({className:'hold',autoPanPadding:[20,90]}).setLatLng(ll).setContent(el).openOn(map);
   el.querySelector('.sv').onclick=()=>map.closePopup(pop);
   el.querySelector('[data-a=pin]').onclick=()=>{map.closePopup(pop);openPin({id:uid(),lat:ll.lat,lng:ll.lng,acc:null,picked:true,type:'lead',mapId:focusMapId(),name:`Lot ${l} Con ${c}`,notes:`Lot ${l}, Con ${c}, ${tn} township`})}}
+PHOTO_YEARS.forEach(P=>{OVL[P.id]={name:`${P.y} air photo`,chip:`${P.y} photo`,sub:P.sub+(isPro()||P.url?'':' Free plan: the sample area only.'),
+  make:()=>P.url?new FallbackTiles(P.url,{maxNativeZoom:19,maxZoom:21,attribution:'Air photos: Ontario Ministry of Natural Resources (OGL-Ontario)'})
+    :new FallbackTiles('',{urlFn:airPhotoUrl(P.svc),maxNativeZoom:19,maxZoom:21,minZoom:10,...freeBounds(),attribution:'Air photos: Ontario Ministry of Natural Resources (OGL-Ontario)'})}});
 OVL.lots={name:'Lot lines',chip:'Lots',sub:'Ontario lots and concessions, the way farmland is described in deeds. Zoom in to see lot numbers; tap a lot for details.',make:lotsLayer};
 async function detectLidar(){try{const r=await fetch(LIDAR_WMS+'?service=WMS&request=GetCapabilities&version=1.3.0');if(!r.ok)return;
   const x=new DOMParser().parseFromString(await r.text(),'text/xml');
@@ -721,6 +733,7 @@ function syncStack(){ // make sure every map and overlay has a stack entry; drop
   stack=stack.filter(e=>OVL[e.id]||ids.has(e.id));
   ['shade','lidar'].forEach((id,i)=>{if(!ent(id))stack.splice(i,0,{id,vis:false,op:70})});
   if(OVL.owners&&!ent('owners'))stack.push({id:'owners',vis:false,op:100});
+  PHOTO_YEARS.forEach((P,i)=>{if(!ent(P.id))stack.splice(2+i,0,{id:P.id,vis:false,op:100})});
   if(!ent('lots'))stack.push({id:'lots',vis:false,op:100});
   ids.forEach(id=>{if(!ent(id))stack.push({id,vis:false,op:70})});
   const legacy=ls.get('active',null); // from the one-map-at-a-time version
@@ -736,13 +749,13 @@ function syncSlider(){const e=focusId&&ent(focusId);opEl.disabled=!e;opEl.value=
 opEl.oninput=()=>{const e=focusId&&ent(focusId);if(!e)return;e.op=+opEl.value;map.getPane(paneFor(e.id)).style.opacity=swOn&&paneFor(e.id)===swPane?Math.max(.35,e.op/100):e.op/100;ls.set('stack',stack);
   const r=$(`#stackList li[data-id="${CSS.escape(e.id)}"] input`);if(r)r.value=e.op};
 function setFocus(id){const e=ent(id);if(!e)return;e.vis=true;if(e.op<15)e.op=70;focusId=id;applyStack()}
-function soloMap(id){stack.forEach(e=>{if(isMapId(e.id))e.vis=e.id===id});setFocus(id)}  // flip to one old map, leave LiDAR and shade as they are
+function soloMap(id){stack.forEach(e=>{if(isMapId(e.id)||isPhoto(e.id))e.vis=e.id===id});setFocus(id)}  // flip to one old map, leave LiDAR and shade as they are
 function hideLayer(id){const e=ent(id);if(!e)return;e.vis=false;if(focusId===id)focusId=topVisible();applyStack()}
 function showLidar(on){on?setFocus('lidar'):hideLayer('lidar')}
 const focusMapId=()=>isMapId(focusId)?focusId:null;
-function renderChips(){const c=$('#chips');const ms=[...maps.filter(m=>m.T),...topos.map(t=>({id:'T:'+t.id,year:t.y,name:t.t}))].sort((a,b)=>(a.year||9999)-(b.year||9999));
+function renderChips(){const c=$('#chips');const ms=[...maps.filter(m=>m.T),...topos.map(t=>({id:'T:'+t.id,year:t.y,name:t.t})),...PHOTO_YEARS.map(P=>({id:P.id,year:P.y,label:`${P.y} photo`}))].sort((a,b)=>(a.year||9999)-(b.year||9999));
   const chip=(id,label)=>{const e=ent(id),on=!!(e&&e.vis);return `<button class="chip${on&&focusId===id?' focus':''}" data-id="${esc(id)}" aria-pressed="${on}">${esc(label)}</button>`};
-  c.innerHTML=ms.map(m=>chip(m.id,m.year||m.name)).join('')+(OVL.owners?chip('owners','1877 owners'):'')+chip('lots','Lots')+chip('lidar','LiDAR')
+  c.innerHTML=ms.map(m=>chip(m.id,m.label||m.year||m.name)).join('')+(OVL.owners?chip('owners','1877 owners'):'')+chip('lots','Lots')+chip('lidar','LiDAR')
     +`<button class="chip" data-id="" aria-pressed="${!stack.some(e=>e.vis)}">Today</button>`+(maps.length||topos.length?'':`<button class="chip add" id="chipAdd">+ Old map</button>`);
   c.querySelectorAll('.chip[data-id]').forEach(b=>b.onclick=()=>{const id=b.dataset.id,e=ent(id);
     if(!id){stack.forEach(x=>x.vis=false);focusId=null;applyStack();return}
@@ -1176,7 +1189,7 @@ if(!PERSONAL){$$('#baseSeg [data-b=sat],#baseSeg [data-b=topo]').forEach(b=>b.hi
   const lsg=$('#lSeg');lsg.querySelector('[data-l=sat]').textContent='Map only';lsg.querySelector('[data-l=lidar]').textContent='+ LiDAR and shade';lsg.querySelectorAll('[data-l=both],[data-l=all]').forEach(b=>b.hidden=true);
   $('#offIntro').textContent='Frame the area you\'ll hunt on screen, then save it here so the map works with no signal. The street map always comes along, ready-made topo maps you\'ve added come too, and you can add LiDAR and shade. Ontario air photos can\'t be saved for offline yet.'}
 // free plan: a dashed outline shows the sample area whenever a Pro layer is on
-let freeBox=null;function freeOutline(){if(isPro())return;const on=stack.some(e=>e.vis&&(e.id==='lidar'||e.id==='shade'||isTopo(e.id)));
+let freeBox=null;function freeOutline(){if(isPro())return;const on=stack.some(e=>e.vis&&(e.id==='lidar'||e.id==='shade'||isTopo(e.id)||e.id==='ph2015'));
   if(on&&!freeBox)freeBox=L.rectangle(FREE_AREA,{color:'#ff5a36',weight:1.5,dashArray:'6 6',fill:false,interactive:false}).addTo(map);else if(!on&&freeBox){freeBox.remove();freeBox=null}}
 map.on('layeradd layerremove',()=>setTimeout(freeOutline,0));
 $('#bkMake').onclick=async()=>{const btn=$('#bkMake');
