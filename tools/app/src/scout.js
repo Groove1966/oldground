@@ -150,8 +150,12 @@ async function anchorLeads(env, rep, lat, lng) {
     return best; };
   for (const l of todo) {
     l.checked = true;
-    let p = find(l.name, 4);
-    if (p) { l.lat = p.a; l.lng = p.b; continue; }
+    // the lead's own name, without "(also called …)" or ", near Moorefield" / ", in Drayton": exact only if it IS a known place
+    const core = String(l.name).replace(/\([^)]*\)/g, ' ').split(/,|\s+(?:near|in|at|by|outside|off|east of|west of|north of|south of)\s+/i)[0];
+    let p = find(core, 4);
+    if (p) { l.lat = p.a; l.lng = p.b; if (low(core).trim() !== low(p.n).trim()) l.approx = p.n; continue; }
+    p = find(l.name, 4);
+    if (p) { l.lat = p.a; l.lng = p.b; l.approx = p.n; continue; }
     p = find(l.why, 6);
     if (p) { l.lat = p.a; l.lng = p.b; l.approx = p.n; }
   }
