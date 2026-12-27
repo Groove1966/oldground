@@ -3,11 +3,13 @@
 // POST /api/scout  {q, lat, lng, code}  ->  report JSON.  Pro only (beta code checked here, never trusted from the app).
 // Reports are saved in R2 (MAPS bucket, scout/v1/...) so each place is paid for once and free for everyone after.
 import Anthropic from '@anthropic-ai/sdk';
-import { BETA_HASHES } from './beta.js';
+import { BETA_HASHES, OWNER_HASHES } from './beta.js';
 
 const MODEL = 'claude-opus-5-6';
 const NEW_PER_MONTH = 10;              // brand-new reports per subscriber per month; saved reports are unlimited
-const BETA = new Set(BETA_HASHES);
+const OWNER = new Set(OWNER_HASHES);
+const BETA = new Set([...BETA_HASHES, ...OWNER_HASHES]);
+const OWNER_PER_MONTH = 200;
 
 // ---------- small helpers ----------
 const json = (o, status = 200, cors = {}) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...cors } });
@@ -144,7 +146,8 @@ export async function scout(req, env, cors) {
   // monthly limit on brand-new reports
   const month = new Date().toISOString().slice(0, 7), ukey = `scout/usage/${who.slice(0, 16)}-${month}`;
   const used = +(await (await env.MAPS.get(ukey))?.text() || 0);
-  if (used >= NEW_PER_MONTH) return json({ error: 'limit', message: `You've scouted ${NEW_PER_MONTH} new places this month. Places someone has already scouted are still free; the limit resets on the 1st.` }, 429, cors);
+  const cap = OWNER.has(who) ? OWNER_PER_MONTH : NEW_PER_MONTH;
+  if (used >= cap) return json({ error: 'limit', message: `You've scouted ${cap} new places this month. Places someone has already scouted are still free; the limit resets on the 1st.` }, 429, cors);
   try {
     const g = await gather(env, lat, lng);
     const { report, usage } = await askClaude(env, q, lat, lng, g);
