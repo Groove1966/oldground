@@ -14,7 +14,11 @@ for c in sorted(codes, key=d):
     try:
         urllib.request.urlopen(B + c + '.jgw', timeout=180).read()
     except urllib.error.HTTPError as e:
-        if e.code == 300: files = (('jp2.aux.xml', jp2 + '.aux.xml'), ('jp2', jp2))
+        if e.code == 300:   # no plain world file: a rotated one (.jgwx), else the rectified JPEG 2000 copy
+            try:
+                urllib.request.urlopen(B + c + '.jgwx', timeout=180).read(); files = (('jgwx', jgw), ('jpg', jpg))
+            except Exception:
+                files = (('jp2.aux.xml', jp2 + '.aux.xml'), ('jp2', jp2))
     except Exception:
         pass
     for tries in range(4):
