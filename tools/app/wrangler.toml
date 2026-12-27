@@ -1,0 +1,11 @@
+# OldGround app hosting on Cloudflare: https://app.oldground.workers.dev
+# The app's files live in the R2 bucket oldground-app (uploaded by deploy.py); this worker serves them.
+name = "app"
+main = "src/index.js"
+account_id = "945f84fb275cc95d5117aaaeb01afe26"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[r2_buckets]]
+binding = "APP"
+bucket_name = "oldground-app"

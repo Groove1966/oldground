@@ -431,6 +431,7 @@ if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catc
 /* ---------- Map + base layers ---------- */
 const home=ls.get('view',{c:[43.83,-80.25],z:13}); // East Garafraxa area
 const map=L.map('map',{zoomControl:false,attributionControl:true,maxZoom:21,zoomSnap:0.25}).setView(home.c,home.z);
+map.attributionControl.setPrefix('<a href="credits.html">Credits</a> · <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
 // Tile layer that, when a tile is missing (no signal, not downloaded that deep), shows a zoomed-in
 // piece of a coarser tile instead of a blank square.
 const FallbackTiles=L.TileLayer.extend({
