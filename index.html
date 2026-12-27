@@ -105,6 +105,7 @@ textarea{min-height:80px;resize:vertical}
 .hist-img{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;user-select:none;max-width:none!important;image-rendering:auto}
 .olbl{background:none;border:0}.olbl span{display:block;transform:translate(-50%,-50%);white-space:nowrap;font:600 11px/1.15 system-ui;color:#3b2a12;text-shadow:0 0 3px #fff8e6,0 0 3px #fff8e6,0 0 2px #fff8e6;text-align:center;pointer-events:none}
 .olbl small{display:block;font-weight:500;font-size:9px;color:#6b5634}
+.prolist{margin:4px 0 8px;padding-left:20px;line-height:1.45}.prolist li{margin:6px 0}button.pro{color:var(--acc);border-color:var(--acc)}
 .hold h4{margin:0 2px 6px;font:700 15px system-ui}.hold ul{margin:0 0 4px;padding:0 0 0 18px;font-size:14px;line-height:1.35}.hold ul small{color:var(--dim)}
 .hold .lotsrc{font-size:11px;color:var(--dim);margin:6px 2px 0}
 .hold .leaflet-popup-content-wrapper{background:var(--glass);color:var(--ink);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(12px)}
@@ -316,6 +317,27 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
     <ul class="list" id="logList"></ul>
     <div class="row" style="margin-top:14px"><button class="ghost" id="exportBtn">Export GeoJSON</button><button class="ghost" id="exportCsv">Export CSV</button></div>
     <button class="ghost" id="bkOpen" style="width:100%;margin-top:10px">Backup &amp; restore</button>
+    <button class="ghost" id="planBtn" style="width:100%;margin-top:10px"></button>
+  </div>
+</section>
+
+<section id="proSheet" class="sheet" aria-label="OldGround Pro">
+  <header><h2>OldGround Pro</h2><button class="x" data-close>Done</button></header>
+  <div class="body">
+    <p class="note" id="proMsg" style="margin-top:0"></p>
+    <ul class="prolist">
+      <li><b>Every ready-made topo map</b> across southern Ontario, 1906 to the 1970s, with swipe between years</li>
+      <li><b>LiDAR and terrain shade everywhere</b>, not just the sample area</li>
+      <li><b>Offline areas</b>, so the maps work with no signal</li>
+      <li><b>Lot and concession search</b>: type “lot 12 con 7 Garafraxa”</li>
+      <li><b>Unlimited old maps of your own</b>, lined up on today's map</li>
+    </ul>
+    <p class="note">Free includes the street map, search, pins, finds, tracks, permissions, lot lines, the research guide, one map of your own, and everything in the sample area around Fergus, Elora and Guelph.</p>
+    <div id="proState"></div>
+    <div id="betaBox"><h3>Beta tester?</h3>
+      <label for="betaCode">Enter your beta code</label><input id="betaCode" type="text" placeholder="OG-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <div class="row" style="margin-top:10px"><button class="primary" id="betaGo">Unlock Pro</button></div>
+      <p class="note">Pro launches soon, with founding-member pricing for early supporters.</p></div>
   </div>
 </section>
 
@@ -416,6 +438,15 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const toastEl=$('#toast');let tt;
 const toast=m=>{toastEl.textContent=m;toastEl.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>toastEl.classList.remove('show'),2600)};
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+/* ---------- Editions and plans ----------
+   personal: Carmen's own copy (GitHub address) with every layer, including ones not licensed for a paid app (Esri, 1877 names)
+   public:   the product (Cloudflare address): Free, or Pro unlocked by a beta code now and by a subscription later */
+const EDITION=ls.get('edition',null)||(/github\.io$/.test(location.hostname)?'personal':'public'),PERSONAL=EDITION==='personal';
+const FREE_AREA=L.latLngBounds([43.45,-80.85],[44.05,-80.05]); // free sample area: Fergus, Elora, Guelph and around
+const isPro=()=>PERSONAL||!!(ls.get('pro',null)||{}).ok;
+const planName=()=>PERSONAL?'Personal edition':isPro()?'Pro (beta)':'Free plan';
+const freeBounds=()=>isPro()?{}:{bounds:FREE_AREA};
+document.documentElement.classList.add('ed-'+EDITION,isPro()?'plan-pro':'plan-free');
 
 /* ---------- IndexedDB ---------- */
 let dbp;
@@ -453,7 +484,8 @@ const bases={
   street:protomapsL.leafletLayer({url:BASE_URL,flavor:'light',lang:'en',maxDataZoom:15,maxZoom:21,attribution:'Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · <a href="https://protomaps.com" target="_blank" rel="noopener">Protomaps</a>'}),
   topo:new FallbackTiles(TOPO_URL,{maxNativeZoom:19,maxZoom:21,attribution:'Tiles © Esri'})
 };
-let baseKey=ls.get('base','sat');if(!bases[baseKey])baseKey='sat';
+if(!PERSONAL){delete bases.sat;delete bases.topo}  // Esri's terms don't allow these in a paid app
+let baseKey=ls.get('base','sat');if(!bases[baseKey])baseKey=Object.keys(bases)[0];
 bases[baseKey].addTo(map);
 function setBase(k){if(!bases[k])return;map.removeLayer(bases[baseKey]);baseKey=k;bases[k].addTo(map);bases[k].bringToBack();ls.set('base',k);
   $('#baseBtn').textContent={sat:'SAT',street:'MAP',topo:'TOPO'}[k];$$('#baseSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.b===k))}
@@ -466,7 +498,7 @@ function labelLayer(m){if(!m.getPane('labels')){const p=m.createPane('labels');p
   return L.layerGroup(LBL_URLS.map(u=>new FallbackTiles(u,{pane:'labels',maxNativeZoom:19,maxZoom:21})))}
 const mainLabels=labelLayer(map);
 function setLabels(on){on?mainLabels.addTo(map):mainLabels.remove();ls.set('labels',on);$$('#lblSeg button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.v==='1')===on))}
-setLabels(ls.get('labels',false));
+setLabels(PERSONAL&&ls.get('labels',false));
 $$('#lblSeg button').forEach(b=>b.onclick=()=>setLabels(b.dataset.v==='1'));
 
 /* ---------- Search: runs on the phone, works offline ----------
@@ -482,6 +514,7 @@ async function loadJSON(u){const r=await fetch(u);if(!r.ok)throw new Error(u+' '
 async function lotSearch(q,m){
   const t=normTxt(q),lm=t.match(/\blot\s*(\d+[a-z]?)\b/),cm=t.match(/\b(?:concession|conc|con|c)\s*(\d+|[ivxl]+|[a-z])\b/);
   if(!lm||!cm)return null;
+  if(!isPro())return[{pro:true,name:'Lot and concession search is part of Pro',sub:'Tap to see what Pro adds. Tip: turn on Lots to read lot numbers on the map.'}];
   lotIdx=lotIdx||await loadJSON('atlas/lots/index.json');
   const words=t.replace(lm[0],' ').replace(cm[0],' ').replace(/\b(township|twp|of|in)\b/g,' ').replace(/\s+/g,' ').trim();
   const names=Object.keys(lotIdx);let cand=[];
@@ -526,9 +559,10 @@ function attachSearch(form,list,getMap,after){const input=form.querySelector('in
   form.onsubmit=async e=>{e.preventDefault();const q=input.value.trim();if(!q)return;input.blur();const m=getMap();
     list.hidden=false;list.innerHTML='<li class="empty">Searching…</li>';
     try{const rs=await geosearch(q,m);
-      list.innerHTML=rs.length?rs.map((r,i)=>r.miss?`<li class="empty">${esc(r.sub)}</li>`:`<li><button type="button" data-i="${i}"><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></button></li>`).join('')
+      list.innerHTML=rs.length?rs.map((r,i)=>r.miss?`<li class="empty">${esc(r.sub)}</li>`:r.pro?`<li><button type="button" data-pro><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></button></li>`:`<li><button type="button" data-i="${i}"><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></button></li>`).join('')
         :`<li class="empty">No place called “${esc(q)}” in your zone. Try part of the name, a township, “lot 12 con 7 Garafraxa”, or coordinates like 43.83, -80.25.</li>`;
       list.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{list.hidden=true;goTo(m,rs[+b.dataset.i]);after&&after()});
+      list.querySelectorAll('button[data-pro]').forEach(b=>b.onclick=()=>{list.hidden=true;after&&after();openPro('Lot and concession search is part of Pro.')});
       if(rs.length===1&&rs[0].sub==='Coordinates'){list.hidden=true;goTo(m,rs[0]);after&&after()}}
     catch(err){list.innerHTML=`<li class="empty">${navigator.onLine?'Search couldn\'t load its place list. Try again in a moment.':'This township\'s lots aren\'t saved on the phone yet. Search it once with signal. Place names and coordinates work offline.'}</li>`}};
   input.addEventListener('input',()=>{if(!input.value)list.hidden=true})}
@@ -594,10 +628,10 @@ function wmsUrl(x,y,z){const sz=2*HALF/2**z,x0=-HALF+x*sz,y1=HALF-y*sz;let bb;
 let lidarOk=0,lidarErr=0,lidarWarned=false;
 const OVL={
   lidar:{name:'LiDAR bare earth',chip:'LiDAR',sub:'Natural Resources Canada, about 1 m detail where flown. Blank = not flown yet. Straight lines, squares and hollows are lanes, foundations and cellar holes.',
-    make:()=>new FallbackTiles('',{urlFn:wmsUrl,maxNativeZoom:LIDAR_MAXZ,maxZoom:21,attribution:'LiDAR © NRCan (OGL-Canada)'})
+    make:()=>new FallbackTiles('',{urlFn:wmsUrl,maxNativeZoom:LIDAR_MAXZ,maxZoom:21,...freeBounds(),attribution:'LiDAR © NRCan (OGL-Canada)'})
       .on('tileload',()=>lidarOk++).on('tileerror',()=>{lidarErr++;if(!lidarWarned&&lidarErr>6&&!lidarOk){lidarWarned=true;toast(navigator.onLine?'The LiDAR service isn\'t answering right now. Try again later.':'No signal: LiDAR shows only in downloaded areas.')}})},
   shade:{name:'Terrain shade',chip:'Shade',sub:'Our own shading from the national 30 m elevation model, relief exaggerated 3×. Covers all of southern Ontario, coarser than LiDAR. Good for hills, valleys, old river terraces and lake shorelines.',
-    make:()=>new FallbackTiles(SHADE_URL,{maxNativeZoom:SHADE_MAXZ,maxZoom:21,attribution:'Terrain: NRCan MRDEM (OGL-Canada)'})}
+    make:()=>new FallbackTiles(SHADE_URL,{maxNativeZoom:SHADE_MAXZ,maxZoom:21,...freeBounds(),attribution:'Terrain: NRCan MRDEM (OGL-Canada)'})}
 };
 /* ---------- 1877 landowners: McGill county-atlas names joined to Ontario's lot fabric ---------- */
 const OWN_FILES=[{id:'garafraxa',b:[43.66,-80.52,43.92,-80.09]}];const ownData={};
@@ -624,7 +658,28 @@ function lotPopup(lt,d,ll){const el=document.createElement('div');
   el.querySelector('.sv').onclick=()=>map.closePopup(pop);
   el.querySelector('[data-a=pin]').onclick=()=>{map.closePopup(pop);openPin({id:uid(),lat:ll.lat,lng:ll.lng,acc:null,picked:true,type:'lead',mapId:focusMapId(),
     name:lt.o?`1877: ${lt.o.map(o=>o.n).join(', ')}`:`Lot ${lt.l} Con ${lt.c}`,notes:`Lot ${lt.l}, Con ${lt.c}, ${d.twp}${lt.o?' — 1877 owner: '+lt.o.map(o=>o.n).join(', '):''}`})}}
-OVL.owners={name:'1877 landowners',chip:'1877 owners',sub:'Lot lines with the owner names from the 1877 county atlas. Tap a lot for details. So far: Garafraxa (East and West).',make:ownLayer};
+if(PERSONAL)OVL.owners={name:'1877 landowners',chip:'1877 owners',sub:'Lot lines with the owner names from the 1877 county atlas. Tap a lot for details. So far: Garafraxa (East and West).',make:ownLayer};
+/* ---------- Lot lines: Ontario's lot fabric (OGL-Ontario), one file per township, loaded for what's on screen ---------- */
+function lotsLayer(){const g=L.featureGroup(),lbl=L.layerGroup(),done=new Set(),polys=[];let busy=false;
+  const fill=async()=>{if(busy||map.getZoom()<12)return;busy=true;
+    try{lotIdx=lotIdx||await loadJSON('atlas/lots/index.json');const vb=map.getBounds().pad(.2);
+      for(const [n,v] of Object.entries(lotIdx)){if(done.has(v.f)||!vb.intersects(L.latLngBounds([v.b[0],v.b[1]],[v.b[2],v.b[3]])))continue;done.add(v.f);
+        let d;try{d=await loadJSON(`atlas/lotlines/${v.f}.json`)}catch(e){done.delete(v.f);toast('Lot lines need a connection the first time.');continue}
+        const tn=n[0]+n.slice(1).toLowerCase();
+        for(const [c,l,ring] of d){const pl=L.polygon(ring.map(([x,y])=>[y,x]),{pane:g.options.pane,color:'#8a5a1c',weight:1,opacity:.8,fillOpacity:0});
+          pl.on('click',e=>{L.DomEvent.stopPropagation(e);lotInfo(c,l,tn,e.latlng)});g.addLayer(pl);polys.push([pl.getBounds().getCenter(),c,l])}}}
+    finally{busy=false}showLbl()};
+  const showLbl=()=>{lbl.clearLayers();if(!map.hasLayer(g)||map.getZoom()<15)return;const vb=map.getBounds();
+    for(const [ce,c,l] of polys)if(vb.contains(ce))lbl.addLayer(L.marker(ce,{pane:g.options.pane,interactive:false,keyboard:false,icon:L.divIcon({className:'olbl',iconSize:[0,0],html:`<span><small>Lot ${esc(l)} · Con ${esc(c)}</small></span>`})}))};
+  g.on('add',()=>{lbl.addTo(map);fill();map.on('moveend',fill);map.on('moveend',showLbl)});
+  g.on('remove',()=>{lbl.remove();map.off('moveend',fill);map.off('moveend',showLbl)});
+  return g}
+function lotInfo(c,l,tn,ll){const el=document.createElement('div');
+  el.innerHTML=`<h4>Lot ${esc(l)}, Concession ${esc(c)}</h4><small>${esc(tn)} township</small><a class="sv" href="${svUrl(ll)}" target="_blank" rel="noopener">👁 Street View here</a><button data-a="pin">📍 Pin this lot as a lead</button><div class="lotsrc">Lot lines: Ontario lot fabric, ±100 m. Handy for deeds and permission talks.</div>`;
+  const pop=L.popup({className:'hold',autoPanPadding:[20,90]}).setLatLng(ll).setContent(el).openOn(map);
+  el.querySelector('.sv').onclick=()=>map.closePopup(pop);
+  el.querySelector('[data-a=pin]').onclick=()=>{map.closePopup(pop);openPin({id:uid(),lat:ll.lat,lng:ll.lng,acc:null,picked:true,type:'lead',mapId:focusMapId(),name:`Lot ${l} Con ${c}`,notes:`Lot ${l}, Con ${c}, ${tn} township`})}}
+OVL.lots={name:'Lot lines',chip:'Lots',sub:'Ontario lots and concessions, the way farmland is described in deeds. Zoom in to see lot numbers; tap a lot for details.',make:lotsLayer};
 async function detectLidar(){try{const r=await fetch(LIDAR_WMS+'?service=WMS&request=GetCapabilities&version=1.3.0');if(!r.ok)return;
   const x=new DOMParser().parseFromString(await r.text(),'text/xml');
   const names=[...x.getElementsByTagName('Layer')].map(l=>{const n=[...l.children].find(c=>c.localName==='Name');return n&&n.textContent.trim()}).filter(Boolean);
@@ -646,14 +701,16 @@ const nameOf=id=>OVL[id]?OVL[id].name:isTopo(id)?(()=>{const t=topoOf(id)||{};re
 const chipOf=id=>OVL[id]?OVL[id].chip:isTopo(id)?String((topoOf(id)||{}).y||'Topo'):(()=>{const m=maps.find(x=>x.id===id)||{};return String(m.year||m.name||'Map')})();
 function paneFor(id){const n='stk'+String(id).replace(/[^a-z0-9]/gi,'');if(!map.getPane(n)){const el=map.createPane(n);el.style.pointerEvents='none'}return n}
 function layerFor(id){if(lyr[id])return lyr[id];let l;
-  if(OVL[id])l=OVL[id].make();else if(isTopo(id)){const t=topoOf(id);if(!t)return null;
-    l=new FallbackTiles(topoUrl(t.id),{bounds:topoBounds(t),minZoom:9,minNativeZoom:10,maxNativeZoom:16,maxZoom:21,attribution:'Topo maps: OCUL / Natural Resources Canada (public domain)'})}else{const m=maps.find(x=>x.id===id);if(!m||!m.T)return null;l=new AffineOverlay(urlFor(m),m.w,m.h,m.T,1)}
+  if(OVL[id])l=OVL[id].make();else if(isTopo(id)){const t=topoOf(id);if(!t)return null;let bb=topoBounds(t);
+    if(!isPro()){if(!bb.intersects(FREE_AREA))return null;bb=L.latLngBounds([Math.max(bb.getSouth(),FREE_AREA.getSouth()),Math.max(bb.getWest(),FREE_AREA.getWest())],[Math.min(bb.getNorth(),FREE_AREA.getNorth()),Math.min(bb.getEast(),FREE_AREA.getEast())])}
+    l=new FallbackTiles(topoUrl(t.id),{bounds:bb,minZoom:9,minNativeZoom:10,maxNativeZoom:16,maxZoom:21,attribution:'Topo maps: OCUL / Natural Resources Canada (public domain)'})}else{const m=maps.find(x=>x.id===id);if(!m||!m.T)return null;l=new AffineOverlay(urlFor(m),m.w,m.h,m.T,1)}
   L.setOptions(l,{pane:paneFor(id)});return lyr[id]=l}
 function syncStack(){ // make sure every map and overlay has a stack entry; drop deleted maps
   const ids=new Set([...maps.filter(m=>m.T).map(m=>m.id),...topos.map(t=>'T:'+t.id)]);
   stack=stack.filter(e=>OVL[e.id]||ids.has(e.id));
   ['shade','lidar'].forEach((id,i)=>{if(!ent(id))stack.splice(i,0,{id,vis:false,op:70})});
-  if(!ent('owners'))stack.push({id:'owners',vis:false,op:100});
+  if(OVL.owners&&!ent('owners'))stack.push({id:'owners',vis:false,op:100});
+  if(!ent('lots'))stack.push({id:'lots',vis:false,op:100});
   ids.forEach(id=>{if(!ent(id))stack.push({id,vis:false,op:70})});
   const legacy=ls.get('active',null); // from the one-map-at-a-time version
   if(legacy&&ent(legacy)&&!ls.get('stackMigrated',false)){const e=ent(legacy);e.vis=true;e.op=ls.get('op',70);focusId=legacy}
@@ -674,12 +731,12 @@ function showLidar(on){on?setFocus('lidar'):hideLayer('lidar')}
 const focusMapId=()=>isMapId(focusId)?focusId:null;
 function renderChips(){const c=$('#chips');const ms=[...maps.filter(m=>m.T),...topos.map(t=>({id:'T:'+t.id,year:t.y,name:t.t}))].sort((a,b)=>(a.year||9999)-(b.year||9999));
   const chip=(id,label)=>{const e=ent(id),on=!!(e&&e.vis);return `<button class="chip${on&&focusId===id?' focus':''}" data-id="${esc(id)}" aria-pressed="${on}">${esc(label)}</button>`};
-  c.innerHTML=ms.map(m=>chip(m.id,m.year||m.name)).join('')+chip('owners','1877 owners')+chip('lidar','LiDAR')
+  c.innerHTML=ms.map(m=>chip(m.id,m.year||m.name)).join('')+(OVL.owners?chip('owners','1877 owners'):'')+chip('lots','Lots')+chip('lidar','LiDAR')
     +`<button class="chip" data-id="" aria-pressed="${!stack.some(e=>e.vis)}">Today</button>`+(maps.length||topos.length?'':`<button class="chip add" id="chipAdd">+ Old map</button>`);
   c.querySelectorAll('.chip[data-id]').forEach(b=>b.onclick=()=>{const id=b.dataset.id,e=ent(id);
     if(!id){stack.forEach(x=>x.vis=false);focusId=null;applyStack();return}
     if(id==='lidar'){showLidar(!(e&&e.vis&&focusId==='lidar'));return}
-    if(id==='owners'){e&&e.vis?hideLayer('owners'):setFocus('owners');return}
+    if(id==='owners'||id==='lots'){e&&e.vis?hideLayer(id):setFocus(id);return}
     if(e&&e.vis&&focusId===id)hideLayer(id);else soloMap(id)});
   const a=$('#chipAdd');if(a)a.onclick=()=>$('#mapsBtn').click()}
 const EYE='<svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -727,13 +784,14 @@ async function renderTopoList(){const l=$('#topoList');if(!l)return;const cat=aw
   const c=map.getCenter(),here=cat.filter(m=>c.lat>=m.b[0]&&c.lat<=m.b[2]&&c.lng>=m.b[1]&&c.lng<=m.b[3]);
   const ready=here.filter(m=>m.r).sort((a,b)=>a.y-b.y),later=here.length-ready.length,added=new Set(topos.map(t=>t.id));
   l.innerHTML=(ready.length?ready.map(m=>`<li data-tid="${esc(m.id)}"><div class="t"><b>${esc(m.t)} ${m.y}</b><small>Topo map · 1:${m.sc.toLocaleString()} · already lined up</small></div>
-      ${added.has(m.id)?`<button class="ghost" data-a="show">Show</button><button class="ghost danger" data-a="rm" aria-label="Remove ${esc(m.t)} ${m.y}">Remove</button>`:`<button class="primary" data-a="add">Add</button>`}</li>`).join('')
+      ${!isPro()&&!topoBounds(m).intersects(FREE_AREA)?`<button class="ghost pro" data-a="pro">Pro</button>`:added.has(m.id)?`<button class="ghost" data-a="show">Show</button><button class="ghost danger" data-a="rm" aria-label="Remove ${esc(m.t)} ${m.y}">Remove</button>`:`<button class="primary" data-a="add">Add</button>`}</li>`).join('')
     :`<li class="empty"><div><b>${here.length?'Maps for this spot are still being prepared.':'No library maps here.'}</b> ${here.length?'Check back soon.':'Move the map inside your hunting zone.'}</div></li>`)
     +(later&&ready.length?`<li class="lbase">${later} more map${later>1?'s':''} of this spot still being prepared</li>`:'');
   l.querySelectorAll('li[data-tid]').forEach(li=>{const m=cat.find(x=>x.id===li.dataset.tid),id='T:'+m.id;
     const show=()=>{soloMap(id);map.fitBounds(topoBounds(m),{maxZoom:13});closeSheets()};
     li.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const a=b.dataset.a;
       if(a==='add'){if(!topoOf(id)){topos.push({id:m.id,t:m.t,y:m.y,sc:m.sc,b:m.b});ls.set('topos',topos)}syncStack();show();toast(`${m.t} ${m.y} added. Tip: save this area under Offline areas before you head out.`)}
+      else if(a==='pro')openPro('Ready-made maps outside the free sample area are part of Pro.');
       else if(a==='show')show();
       else{topos=topos.filter(t=>t.id!==m.id);ls.set('topos',topos);if(lyr[id]){map.removeLayer(lyr[id]);delete lyr[id]}if(focusId===id)focusId=null;syncStack();applyStack();renderTopoList()}})})}
 function renderMapList(){renderTopoList();const l=$('#mapList');
@@ -755,7 +813,7 @@ function mapMenu(id){const m=maps.find(x=>x.id===id);const li=$(`#mapList li[dat
     x.querySelector('#yes').onclick=async()=>{await del('maps',id);maps=maps.filter(q=>q.id!==id);if(lyr[id]){map.removeLayer(lyr[id]);delete lyr[id]}if(focusId===id)focusId=null;syncStack();applyStack();renderMapList()}}}
 
 /* ---------- Add map: import + shrink image ---------- */
-$('#addMapBtn').onclick=()=>$('#mapFile').click();
+$('#addMapBtn').onclick=()=>{if(!isPro()&&maps.length>=1){openPro('The free plan includes one of your own old maps.');return}$('#mapFile').click()};
 $('#mapFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   toast('Loading image…');
   try{const {blob,w,h}=await shrink(f,4096);
@@ -1093,6 +1151,23 @@ async function readBackup(file){const pre=await file.slice(0,16).text();if(!pre.
   const pos=head.blobs.map(b=>{const o=off;off+=b.size;return[o,b]});if(off>file.size)throw new Error('This backup file is incomplete.');
   head.blob=i=>{const [o,b]=pos[i];return file.slice(o,o+b.size,b.type)};return head}
 $('#bkOpen').onclick=()=>{renderBk();openSheet('#bkSheet')};
+/* ---------- Pro: beta codes now (checked against fingerprints, never stored in the app), subscriptions later ---------- */
+const BETA=["979db8e9059cbfb675dfd3d9fa6e4d8c1d93867720d9ac316e377b40acfbf286", "190029fcc94c88733ac8f9f92f303310567bb185554f8e99bcfc4d6433a07b04", "03d26e7b71ff2932feca6e7e2ec97813c716a3123618bb44be7d7d1b1f6d8118", "44f7a307ca08e8fbfbb92bead7a9d994135f6c888a897bcb618b3f982481c189", "2b4c416ab19f8682dba69db63e285935fa73ff8c44cf6694dc339ddb2609a42e", "2446a3bf49ecf7d60456742d24947e9cc594e571df01d61f204053a0330ecd90", "77c9dbc649f3a9fc418ad3b3122cb70e3320c456ba85062bc9f769b3ee1fc2af", "a6df1686dc51e7ceb344c6784637a98bf978cc4863ab246f16accb4372b1a37f", "cf0dd89ef38dff1c3459d8e8a57708945b73e104cf6a160d3fac6d53b40bbcc9", "45b8bf61ab0bc2fc84f5ff44a4243703cb841fae1cfbb665844c547fbd607e9c", "c42b65e034d5c3f67de7414ccf8276265d2f70f7e4ea89ed369a004fead3169f", "f21e07a74d6f49281ed30c2bcacf35d1a26a0fa7c90d34007be930eb5fffaeea", "5f1bdc88a1c34b6b5c9318033c40d384c345c7f168f282a0bca32212a2640335", "c392e99ee606e6a67aa13fc24033c59485484e3909f8d7cc9d8f09dc7613cc6c", "5c2538178b2c836530c0033a14f1d180961c30f1289568f72452fb5e7a2e2e86", "6921085a03b2be619620a8a11386ce7630f0e8aa2c6878a1d54875f8aae10c31", "49b6ec895b4aab17bc4e2be959fe0fc501d2d41b7414aa38ee2942b4ed87bb27", "2e0adf1f472e018e5aa12fa15a2151547fdd7af8559340b6f19280cee87eff80", "b12bdd963e377d10f8fc7aef3e472a86576f33d69436c9239bb88729df3b5209", "a3e32369b958f047e907aef54b9e334b334a98610d7577ea61c9052846699bf0", "fe0708fd235ce963a246ad265742d7257eb12013affaf656af0be68ad09e6bac", "7081fe49307cbd8f6de14a5a196c5039e348cd30c0f49aab327347a9da14af27", "45c007a886027cd42f030d29832ce9d865b1ee5d998d7273efb9ad7bb057759c", "26851d09093b26a801ad2b8d1fe32e24a849e6b9621175797f31c54b740f7812", "c957716f35f621bb51f451d3440d5e3fede05a0b55bf917d6d2b97eba02cb6d0"];
+async function sha256(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function openPro(msg){$('#proMsg').textContent=msg||'Pro is the full field kit for Ontario detectorists.';
+  $('#proState').innerHTML=PERSONAL?'<p class="note"><b>Personal edition:</b> everything is unlocked on this copy.</p>':isPro()?'<p class="note"><b>Pro is unlocked on this phone</b> (beta). Thanks for testing!</p>':'';
+  $('#betaBox').hidden=isPro();openSheet('#proSheet')}
+$('#betaGo').onclick=async()=>{const c=$('#betaCode').value.toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^OG(.{4})(.{4})$/,'OG-$1-$2');
+  if(BETA.includes(await sha256('oldground-beta:'+c))){ls.set('pro',{ok:true,via:'beta',at:Date.now()});toast('Pro unlocked. Welcome to the beta!');setTimeout(()=>location.reload(),1200)}
+  else toast('That code doesn\'t match. Check the letters and try again.')};
+const planBtn=$('#planBtn');planBtn.textContent=PERSONAL?'Personal edition · everything unlocked':isPro()?'OldGround Pro (beta)':'Free plan · See what Pro adds';planBtn.onclick=()=>openPro();
+if(!PERSONAL){$('#baseBtn').hidden=true;['#baseSeg','#lblSeg'].forEach(q=>{const el=$(q);el.hidden=true;if(el.previousElementSibling&&el.previousElementSibling.tagName==='LABEL')el.previousElementSibling.hidden=true});
+  const lsg=$('#lSeg');lsg.querySelector('[data-l=sat]').textContent='Map only';lsg.querySelector('[data-l=lidar]').textContent='+ LiDAR and shade';lsg.querySelectorAll('[data-l=both],[data-l=all]').forEach(b=>b.hidden=true);
+  $('#offIntro').textContent='Frame the area you\'ll hunt on screen, then save it here so the map works with no signal. The street map always comes along, ready-made topo maps you\'ve added come too, and you can add LiDAR and shade.'}
+// free plan: a dashed outline shows the sample area whenever a Pro layer is on
+let freeBox=null;function freeOutline(){if(isPro())return;const on=stack.some(e=>e.vis&&(e.id==='lidar'||e.id==='shade'||isTopo(e.id)));
+  if(on&&!freeBox)freeBox=L.rectangle(FREE_AREA,{color:'#ff5a36',weight:1.5,dashArray:'6 6',fill:false,interactive:false}).addTo(map);else if(!on&&freeBox){freeBox.remove();freeBox=null}}
+map.on('layeradd layerremove',()=>setTimeout(freeOutline,0));
 $('#bkMake').onclick=async()=>{const btn=$('#bkMake');
   if(bkFile){ // second tap: hand the ready file to the share sheet while the tap still counts
     const f=bkFile;if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'OldGround backup'});bkDone()}catch(e){if(e.name!=='AbortError')saveFile(f)}}else saveFile(f);return}
@@ -1146,7 +1221,7 @@ function tileRanges(b,maxZ){const out=[];for(let z=MIN_Z;z<=maxZ;z++){const n=2*
 const SRC={street:{u:(x,y,z)=>L.Util.template(BASE_URL,{x,y,z}),mz:15,kb:2},sat:{u:(x,y,z)=>L.Util.template(SAT_URL,{x,y,z}),mz:19,kb:22},topo:{u:(x,y,z)=>L.Util.template(TOPO_URL,{x,y,z}),mz:19,kb:14},
   lidar:{u:wmsUrl,mz:LIDAR_MAXZ,kb:60},shade:{u:(x,y,z)=>L.Util.template(SHADE_URL,{x,y,z}),mz:SHADE_MAXZ,kb:3}};
 // our street map is tiny, so every download includes it
-const tpls=layers=>['street',...(({sat:['sat'],both:['sat','topo'],lidar:['sat','lidar','shade'],all:['sat','topo','lidar','shade']})[layers]||['sat'])];
+const tpls=layers=>['street',...((PERSONAL?{sat:['sat'],both:['sat','topo'],lidar:['sat','lidar','shade'],all:['sat','topo','lidar','shade']}:{sat:[],both:[],lidar:['lidar','shade'],all:['lidar','shade']})[layers]||[])];
 // added library topos that overlap an area: their tiles, clipped to the map sheet, up to z16
 function topoParts(b,maxZ){return topos.map(t=>{const s=Math.max(b.s,t.b[0]),w=Math.max(b.w,t.b[1]),n=Math.min(b.n,t.b[2]),e=Math.min(b.e,t.b[3]);
   return s<n&&w<e?{t,rs:tileRanges({s,w,n,e},Math.min(16,maxZ))}:null}).filter(Boolean)}
@@ -1198,7 +1273,7 @@ async function runDownload(a){
   toast(dl.quota?'Phone storage is full. Delete an area or pick less detail.':dl.stop?'Download paused. Tap Resume to finish.':a.complete?`“${a.name}” is ready offline`:`${dl.fail} tiles missed (weak signal?). Tap Resume to retry them.`);
   if(dlWake){dlWake.release().catch(()=>{});dlWake=null}
   dl=null;$('#dlBox').hidden=true;$('#dlBtn').hidden=false;renderAreas();renderEstimate();renderStorage()}
-$('#dlBtn').onclick=()=>{if(dl)return;const b=viewB();if(countFor(b,dlZ,dlLayers).n>MAX_TILES)return;
+$('#dlBtn').onclick=()=>{if(!isPro()){openPro('Offline areas are part of Pro.');return}if(dl)return;const b=viewB();if(countFor(b,dlZ,dlLayers).n>MAX_TILES)return;
   const a={id:uid(),name:$('#areaName').value.trim()||`Area ${areas.length+1}`,b,maxZ:dlZ,layers:dlLayers,created:Date.now(),bytes:0,complete:false};
   areas.push(a);saveAreas();$('#areaName').value='';runDownload(a)};
 $('#dlCancel').onclick=()=>{if(dl)dl.stop=true};
