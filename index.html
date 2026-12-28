@@ -702,7 +702,7 @@ async function geosearch(q,m){
   const lots=await lotSearch(q,m);if(lots)return lots;
   return nameSearch(q,m)}
 function goTo(m,r){if(r.bb&&L.latLngBounds(r.bb).isValid()&&L.latLng(r.bb[0]).distanceTo(L.latLng(r.bb[1]))>50)m.fitBounds(r.bb,{maxZoom:16,animate:false});else m.setView([r.lat,r.lng],17,{animate:false});
-  if(m===map){if(hitMark)hitMark.remove();hitMark=L.marker([r.lat,r.lng],{icon:L.divIcon({className:'',html:'<div class="hit"></div>',iconSize:[18,18],iconAnchor:[9,9]}),interactive:false}).addTo(map);setTimeout(()=>{if(hitMark){hitMark.remove();hitMark=null}},8000)}}
+  if(m===map){setTimeout(async()=>{const o=await updateOffer();if(o&&o.length)toast(`Old maps for ${r.name}: ${o.map(x=>x.y).join(', ')}. Tap a dashed year at the top to show it.`)},300);if(hitMark)hitMark.remove();hitMark=L.marker([r.lat,r.lng],{icon:L.divIcon({className:'',html:'<div class="hit"></div>',iconSize:[18,18],iconAnchor:[9,9]}),interactive:false}).addTo(map);setTimeout(()=>{if(hitMark){hitMark.remove();hitMark=null}},8000)}}
 function attachSearch(form,list,getMap,after){const input=form.querySelector('input');
   form.onsubmit=async e=>{e.preventDefault();const q=input.value.trim();if(!q)return;input.blur();const m=getMap();
     list.hidden=false;list.innerHTML='<li class="empty">Searching…</li>';
@@ -851,7 +851,7 @@ async function detectLidar(){try{const r=await fetch(LIDAR_WMS+'?service=WMS&req
   if(cfg.layer!==lidarCfg.layer||cfg.crs!==lidarCfg.crs){lidarCfg=cfg;ls.set('lidarCfg',cfg);if(lyr.lidar)lyr.lidar.redraw()}}catch(e){}}
 let stack=ls.get('stack',[]),focusId=ls.get('focus',null);const lyr={};
 /* ---------- Library topos: OCUL historical topo maps, pre-lined-up, served from our Cloudflare map server ---------- */
-let topos=ls.get('topos',[]),topoCat=null;   // topos = maps the user added: {id,t,y,sc,b:[s,w,n,e]}
+let topos=ls.get('topos',[]),topoCat=null,topoOffer=[];   // topos = maps the user added: {id,t,y,sc,b:[s,w,n,e]}
 const isTopo=id=>String(id).startsWith('T:');
 const topoOf=id=>topos.find(t=>'T:'+t.id===id);
 const topoBounds=t=>L.latLngBounds([t.b[0]-.004,t.b[1]-.006],[t.b[2]+.004,t.b[3]+.006]);
@@ -894,14 +894,24 @@ function showLidar(on){on?setFocus('lidar'):hideLayer('lidar')}
 const focusMapId=()=>isMapId(focusId)?focusId:null;
 function renderChips(){const c=$('#chips');const ms=[...maps.filter(m=>m.T),...topos.map(t=>({id:'T:'+t.id,year:t.y,name:t.t})),...PHOTO_YEARS.map(P=>({id:P.id,year:P.y,label:`${P.y} photo`}))].sort((a,b)=>(a.year||9999)-(b.year||9999));
   const chip=(id,label)=>{const e=ent(id),on=!!(e&&e.vis);return `<button class="chip${on&&focusId===id?' focus':''}" data-id="${esc(id)}" aria-pressed="${on}">${esc(label)}</button>`};
-  c.innerHTML=ms.map(m=>chip(m.id,m.label||m.year||m.name)).join('')+(OVL.owners?chip('owners','1877 owners'):'')+chip('lots','Lots')+chip('lidar','LiDAR')
+  const offer=topoOffer.map(m=>({year:m.y,offer:m})),all=[...ms,...offer].sort((a,b)=>(a.year||9999)-(b.year||9999));
+  c.innerHTML=all.map(m=>m.offer?`<button class="chip add" data-offer="${esc(m.offer.id)}" aria-label="Add the ${esc(m.offer.t)} ${m.offer.y} old map for this spot">+ ${m.offer.y}</button>`:chip(m.id,m.label||m.year||m.name)).join('')+(OVL.owners?chip('owners','1877 owners'):'')+chip('lots','Lots')+chip('lidar','LiDAR')
     +`<button class="chip" data-id="" aria-pressed="${!stack.some(e=>e.vis)}">Today</button>`+(maps.length||topos.length?'':`<button class="chip add" id="chipAdd">+ Old map</button>`);
   c.querySelectorAll('.chip[data-id]').forEach(b=>b.onclick=()=>{const id=b.dataset.id,e=ent(id);
     if(!id){stack.forEach(x=>x.vis=false);focusId=null;applyStack();return}
     if(id==='lidar'){showLidar(!(e&&e.vis&&focusId==='lidar'));return}
     if(id==='owners'||id==='lots'){e&&e.vis?hideLayer(id):setFocus(id);return}
     if(e&&e.vis&&focusId===id)hideLayer(id);else soloMap(id)});
+  c.querySelectorAll('.chip[data-offer]').forEach(b=>b.onclick=()=>addTopo(topoOffer.find(m=>m.id===b.dataset.offer)));
   const a=$('#chipAdd');if(a)a.onclick=()=>$('#mapsBtn').click()}
+/* old maps from the library that cover the middle of the screen but aren't added yet: offered as dashed "+ 1936" chips */
+function addTopo(m){if(!m)return;const id='T:'+m.id;if(!topoOf(id)){topos.push({id:m.id,t:m.t,y:m.y,sc:m.sc,b:m.b});ls.set('topos',topos)}
+  syncStack();soloMap(id);updateOffer();toast(`${m.t} ${m.y} map added and showing. Slide to fade it over today.`)}
+async function updateOffer(){const cat=await loadTopoCat();if(!cat)return;const c=map.getCenter(),inC=m=>c.lat>=m.b[0]&&c.lat<=m.b[2]&&c.lng>=m.b[1]&&c.lng<=m.b[3],added=new Set(topos.map(t=>t.id)),seen=new Set(topos.filter(inC).map(t=>t.y));
+  const nx=map.getZoom()<9?[]:cat.filter(m=>m.r&&!added.has(m.id)&&c.lat>=m.b[0]&&c.lat<=m.b[2]&&c.lng>=m.b[1]&&c.lng<=m.b[3]&&(isPro()||FREE_AREA.contains(c)))
+    .sort((a,b)=>a.y-b.y).filter(m=>!seen.has(m.y)&&seen.add(m.y));
+  if(nx.map(m=>m.id).join()!==topoOffer.map(m=>m.id).join()){topoOffer=nx;renderChips()}return nx}
+map.on('moveend',()=>updateOffer());setTimeout(updateOffer,1200);
 const EYE='<svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 function renderStack(){const l=$('#stackList');const rows=[...stack].reverse();
   l.innerHTML=rows.map((e,ri)=>{const i=stack.length-1-ri,m=maps.find(x=>x.id===e.id);
