@@ -36,6 +36,10 @@ button{cursor:pointer;border:0;background:none}
 #top{position:fixed;z-index:1000;top:calc(var(--st) + 10px);left:calc(var(--sl) + 10px);right:calc(var(--sr) + 10px);display:flex;gap:8px;align-items:center}
 #chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:1;padding:6px;scroll-snap-type:x mandatory}
 #chips::-webkit-scrollbar{display:none}
+#stackList .lsec{list-style:none;padding:14px 0 4px;border:0;font-weight:700;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--parch,#D9CBA8)}
+#stackList .awaytog{all:unset;cursor:pointer;display:block;width:100%;font:inherit;letter-spacing:inherit;min-height:40px}
+#stackList .awaytog small{display:block;text-transform:none;letter-spacing:0;font-weight:400;opacity:.7}
+#stackList li.away{opacity:.8}
 .chip{flex:none;min-height:40px;padding:0 14px;border-radius:12px;background:rgba(255,255,255,.08);white-space:nowrap;font-weight:600;font-size:15px;scroll-snap-align:start}
 .chip[aria-pressed=true]{background:var(--ink);color:#151514}
 .chip.add{color:var(--acc);background:none;border:1px dashed rgba(255,90,54,.6)}
@@ -627,7 +631,7 @@ const bases={
 if(!PERSONAL){delete bases.sat;delete bases.topo}  // Esri's terms don't allow these in a paid app
 let baseKey=ls.get('base',PERSONAL?'sat':'photo');if(!bases[baseKey])baseKey=Object.keys(bases)[0];
 bases[baseKey].addTo(map);
-function setBase(k){if(!bases[k])return;map.removeLayer(bases[baseKey]);baseKey=k;bases[k].addTo(map);bases[k].bringToBack();ls.set('base',k);
+function setBase(k){if(!bases[k])return;map.removeLayer(bases[baseKey]);baseKey=k;bases[k].addTo(map);bases[k].bringToBack();ls.set('base',k);if($('#mapsSheet')&&$('#mapsSheet').classList.contains('open'))renderStack();
   $('#baseBtn').textContent={sat:'SAT',street:'MAP',topo:'TOPO',photo:'PHOTO'}[k];$$('#baseSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.b===k))}
 setBase(baseKey);
 $('#baseBtn').onclick=()=>{const ks=PERSONAL?Object.keys(bases):['photo','street'];setBase(ks[(ks.indexOf(baseKey)+1)%ks.length])};
@@ -914,18 +918,26 @@ async function updateOffer(){const cat=await loadTopoCat();if(!cat)return;const 
   topoOffer=nx;renderChips();return nx}
 map.on('moveend',()=>updateOffer());setTimeout(updateOffer,1200);
 const EYE='<svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
-function renderStack(){const l=$('#stackList');const rows=[...stack].reverse();
-  l.innerHTML=rows.map((e,ri)=>{const i=stack.length-1-ri,m=maps.find(x=>x.id===e.id);
-    const sub=OVL[e.id]?OVL[e.id].sub:isTopo(e.id)?(()=>{const t=topoOf(e.id)||{};return `Ontario topo ${t.y} · 1:${(t.sc||0).toLocaleString()} · lined up for you`})():`${m&&m.year?m.year+' · ':''}fit ±${Math.round((m&&m.rms)||0)} m`;
-    return `<li class="lrow${focusId===e.id?' focus':''}" data-id="${esc(e.id)}"><button class="eye" aria-pressed="${e.vis}" aria-label="Show or hide ${esc(nameOf(e.id))}">${EYE}</button>
-      <div class="t"><b>${esc(nameOf(e.id))}</b><small>${esc(sub)}</small><input type="range" min="0" max="100" value="${e.op}" aria-label="${esc(nameOf(e.id))} opacity"></div>
-      <div class="ord"><button data-mv="1" ${i===stack.length-1?'disabled':''} aria-label="Move up">▲</button><button data-mv="-1" ${i===0?'disabled':''} aria-label="Move down">▼</button></div></li>`}).join('')
-    +`<li class="lbase">Base map: ${({sat:'Satellite',street:'Streets',topo:'Topo'})[baseKey]} (change it below)</li>`;
+// Layer stack: maps that cover the middle of the screen first; old maps for other areas folded under "Elsewhere"
+let stackAwayOpen=false;
+const awayTopo=id=>isTopo(id)&&topoOf(id)&&!topoBounds(topoOf(id)).contains(map.getCenter());
+function renderStack(){const l=$('#stackList');const here=[...stack].reverse().filter(e=>!awayTopo(e.id)),away=[...stack].reverse().filter(e=>awayTopo(e.id));
+  const subOf=e=>{const m=maps.find(x=>x.id===e.id);return OVL[e.id]?OVL[e.id].sub:isTopo(e.id)?(()=>{const t=topoOf(e.id)||{};return `Ontario topo ${t.y} · 1:${(t.sc||0).toLocaleString()} · lined up for you`})():`${m&&m.year?m.year+' · ':''}fit ±${Math.round((m&&m.rms)||0)} m`};
+  l.innerHTML=(here.length?'<li class="lsec">Maps for this spot</li>':'')+here.map((e,k)=>`<li class="lrow${focusId===e.id?' focus':''}" data-id="${esc(e.id)}"><button class="eye" aria-pressed="${e.vis}" aria-label="Show or hide ${esc(nameOf(e.id))}">${EYE}</button>
+      <div class="t"><b>${esc(nameOf(e.id))}</b><small>${esc(subOf(e))}</small><input type="range" min="0" max="100" value="${e.op}" aria-label="${esc(nameOf(e.id))} opacity"></div>
+      <div class="ord"><button data-mv="1" ${k===0?'disabled':''} aria-label="Move up">▲</button><button data-mv="-1" ${k===here.length-1?'disabled':''} aria-label="Move down">▼</button></div></li>`).join('')
+    +`<li class="lbase">Base map: ${({sat:'Satellite',street:'Map',topo:'Topo',photo:'Ontario photo'})[baseKey]||'Satellite'} (change it below)</li>`
+    +(away.length?`<li class="lsec"><button type="button" id="awayTog" class="awaytog" aria-expanded="${stackAwayOpen}">${stackAwayOpen?'▾':'▸'} Elsewhere (${away.length}) <small>old maps of other areas, kept for when you're there</small></button></li>`
+      +(stackAwayOpen?away.map(e=>{const t=topoOf(e.id);return `<li class="lrow away" data-away="${esc(e.id)}"><div class="t"><b>${esc(nameOf(e.id))}</b><small>Not on screen · ${esc(t.t)} area</small></div><button class="ghost" data-go>Go there</button></li>`}).join(''):''):'');
+  const at=$('#awayTog');if(at)at.onclick=()=>{stackAwayOpen=!stackAwayOpen;renderStack()};
+  l.querySelectorAll('li[data-away]').forEach(li=>li.querySelector('[data-go]').onclick=()=>{const id=li.dataset.away;map.fitBounds(topoBounds(topoOf(id)),{maxZoom:13});soloMap(id);closeSheets()});
   l.querySelectorAll('li[data-id]').forEach(li=>{const id=li.dataset.id,e=ent(id);
     li.querySelector('.eye').onclick=()=>{e.vis?hideLayer(id):(e.vis=true,focusId=focusId&&ent(focusId).vis?focusId:id,applyStack())};
     li.querySelector('b').onclick=()=>setFocus(id);
     li.querySelector('input').oninput=ev=>{e.op=+ev.target.value;map.getPane(paneFor(id)).style.opacity=e.op/100;if(focusId===id)opEl.value=e.op;ls.set('stack',stack)};
-    li.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{const i=stack.indexOf(e),j=i+(+b.dataset.mv);if(j<0||j>=stack.length)return;[stack[i],stack[j]]=[stack[j],stack[i]];applyStack();renderStack()})})}
+    // move past the next layer that's listed here, skipping maps folded under Elsewhere
+    li.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{const i=stack.indexOf(e),d=+b.dataset.mv;let j=i+d;while(j>=0&&j<stack.length&&awayTopo(stack[j].id))j+=d;if(j<0||j>=stack.length)return;
+      stack.splice(i,1);stack.splice(j,0,e);applyStack();renderStack()})})}
 /* ---------- Swipe compare: clip the selected layer to the left of a draggable line ---------- */
 let swOn=false,swX=.5,swPane=null,swPrevOp=null;const swEl=$('#swipe');
 function swBelow(){const i=stack.findIndex(e=>e.id===focusId);for(let j=i-1;j>=0;j--)if(stack[j].vis)return chipOf(stack[j].id);
@@ -1623,7 +1635,7 @@ function renderEstimate(){const b=viewB(),{n,kb}=countFor(b,dlZ,dlLayers),[w,h]=
   const off=!!dl||n>MAX_TILES;$('#dlBtn').disabled=off;$('#dlBtn').style.opacity=off?.4:1}
 $$('#zSeg button').forEach(b=>b.onclick=()=>{dlZ=+b.dataset.z;$$('#zSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderEstimate()});
 $$('#lSeg button').forEach(b=>b.onclick=()=>{dlLayers=b.dataset.l;$$('#lSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderEstimate()});
-map.on('moveend',()=>{if($('#mapsSheet').classList.contains('open')){renderEstimate();renderTopoList()}});
+map.on('moveend',()=>{if($('#mapsSheet').classList.contains('open')){renderEstimate();renderTopoList();renderStack()}});
 
 const noCors=new Set();
 async function fetchTile(url){const host=new URL(url).host;
