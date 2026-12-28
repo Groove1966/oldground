@@ -892,7 +892,8 @@ function soloMap(id){stack.forEach(e=>{if(isMapId(e.id)||isPhoto(e.id))e.vis=e.i
 function hideLayer(id){const e=ent(id);if(!e)return;e.vis=false;if(focusId===id)focusId=topVisible();applyStack()}
 function showLidar(on){on?setFocus('lidar'):hideLayer('lidar')}
 const focusMapId=()=>isMapId(focusId)?focusId:null;
-function renderChips(){const c=$('#chips');const ms=[...maps.filter(m=>m.T),...topos.map(t=>({id:'T:'+t.id,year:t.y,name:t.t})),...PHOTO_YEARS.map(P=>({id:P.id,year:P.y,label:`${P.y} photo`}))].sort((a,b)=>(a.year||9999)-(b.year||9999));
+function renderChips(){const c=$('#chips'),mc=map.getCenter(),here=topos.filter(t=>topoBounds(t).contains(mc)),dupY=new Set(here.map(t=>t.y).filter((y,i,a)=>a.indexOf(y)!==i));
+  const ms=[...maps.filter(m=>m.T),...here.map(t=>({id:'T:'+t.id,year:t.y,name:t.t,label:dupY.has(t.y)?`${t.y} ${t.t}`:''})),...PHOTO_YEARS.map(P=>({id:P.id,year:P.y,label:`${P.y} photo`}))].sort((a,b)=>(a.year||9999)-(b.year||9999));
   const chip=(id,label)=>{const e=ent(id),on=!!(e&&e.vis);return `<button class="chip${on&&focusId===id?' focus':''}" data-id="${esc(id)}" aria-pressed="${on}">${esc(label)}</button>`};
   const offer=topoOffer.map(m=>({year:m.y,offer:m})),all=[...ms,...offer].sort((a,b)=>(a.year||9999)-(b.year||9999));
   c.innerHTML=all.map(m=>m.offer?`<button class="chip add" data-offer="${esc(m.offer.id)}" aria-label="Add the ${esc(m.offer.t)} ${m.offer.y} old map for this spot">+ ${m.offer.y}</button>`:chip(m.id,m.label||m.year||m.name)).join('')+(OVL.owners?chip('owners','1877 owners'):'')+chip('lots','Lots')+chip('lidar','LiDAR')
@@ -910,7 +911,7 @@ function addTopo(m){if(!m)return;const id='T:'+m.id;if(!topoOf(id)){topos.push({
 async function updateOffer(){const cat=await loadTopoCat();if(!cat)return;const c=map.getCenter(),inC=m=>c.lat>=m.b[0]&&c.lat<=m.b[2]&&c.lng>=m.b[1]&&c.lng<=m.b[3],added=new Set(topos.map(t=>t.id)),seen=new Set(topos.filter(inC).map(t=>t.y));
   const nx=map.getZoom()<9?[]:cat.filter(m=>m.r&&!added.has(m.id)&&c.lat>=m.b[0]&&c.lat<=m.b[2]&&c.lng>=m.b[1]&&c.lng<=m.b[3]&&(isPro()||FREE_AREA.contains(c)))
     .sort((a,b)=>a.y-b.y).filter(m=>!seen.has(m.y)&&seen.add(m.y));
-  if(nx.map(m=>m.id).join()!==topoOffer.map(m=>m.id).join()){topoOffer=nx;renderChips()}return nx}
+  topoOffer=nx;renderChips();return nx}
 map.on('moveend',()=>updateOffer());setTimeout(updateOffer,1200);
 const EYE='<svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 function renderStack(){const l=$('#stackList');const rows=[...stack].reverse();
