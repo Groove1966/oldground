@@ -1404,14 +1404,23 @@ async function renderHunts(l){const hunts=await buildHunts(),q=logQ;
     l.innerHTML=`<li class="hdet"><button class="ghost" id="hBack">◀ All hunts</button>
       <div class="hhead"><h3>${esc(h.name)}</h3><button class="ghost" id="hName">✎ Rename</button></div>
       <small>${huntLine(h)} <button class="ghost" id="hDate" style="min-height:32px;padding:0 10px;font-size:13px;margin-left:4px">📅 Change date</button><span id="hDateBox"></span><br>${huntStats(h)}${h.finds.length?'<br>'+huntCats(h.finds):''}</small>
-      <div class="row" style="margin-top:8px"><button class="primary" id="hMap">🗺 Show on the map</button>${h.track?'<button class="ghost danger" id="hDel">Delete track</button>':''}</div></li>`
+      <div class="row" style="margin-top:8px"><button class="primary" id="hMap">🗺 Show on the map</button>${h.track?'<button class="ghost" id="hDel">Delete track only</button>':''}</div>
+      <button class="ghost danger" id="hKill" style="width:100%;margin-top:8px">🗑 Delete this hunt${h.finds.length?` and its ${h.finds.length} find${h.finds.length===1?'':'s'}`:''}</button></li>`
       +(fs.length?fs.map(logRow).join(''):`<li class="empty">${h.finds.length?'No finds in this hunt match your search.':'No finds logged on this hunt.'}</li>`);
     bindRows(l);$('#hBack').onclick=()=>{openHuntId=null;renderLog()};$('#hName').onclick=()=>renameHunt(h);
     $('#hDate').onclick=()=>{$('#hDate').hidden=true;$('#hDateBox').innerHTML=`<span class="row" style="margin:8px 0 4px;gap:8px"><input type="date" id="hDateIn" value="${dayKey(h.start)}" max="${dayKey(Date.now())}" style="flex:1;min-height:42px"><button class="primary" id="hDateOk" style="min-height:42px">Save date</button><button class="ghost" id="hDateNo" style="min-height:42px">Cancel</button></span><small style="display:block">Moves the whole hunt, its track and its ${h.finds.length} find${h.finds.length===1?'':'s'}, to the new date. Times of day stay the same.</small>`;
       $('#hDateNo').onclick=()=>renderLog();$('#hDateOk').onclick=()=>moveHunt(h,$('#hDateIn').value)};
     $('#hMap').onclick=()=>{trackLines.clearLayers();if(h.track)L.polyline(h.track.points.map(q=>[q[0],q[1]]),{color:'#ff5a36',weight:4}).addTo(trackLines);closeSheets();map.fitBounds(L.latLngBounds(h.pts).pad(.25),{maxZoom:19})};
-    const dl=$('#hDel');if(dl)dl.onclick=async()=>{if(dl.dataset.sure!=='1'){dl.dataset.sure='1';dl.textContent='Tap again: delete the track (finds stay)';setTimeout(()=>{dl.dataset.sure='';dl.textContent='Delete track'},3500);return}
-      if(h.track.name&&h.finds.length){const names=ls.get('huntNames',{});names['d:'+dayKey(h.finds[0].created)+'_0']=h.track.name;ls.set('huntNames',names)}await del('tracks',h.track.id);openHuntId=null;trackLines.clearLayers();renderLog()};return}
+    const dl=$('#hDel');if(dl)dl.onclick=async()=>{if(dl.dataset.sure!=='1'){dl.dataset.sure='1';dl.textContent='Tap again: delete the track (finds stay)';setTimeout(()=>{dl.dataset.sure='';dl.textContent='Delete track only'},3500);return}
+      if(h.track.name&&h.finds.length){const names=ls.get('huntNames',{});names['d:'+dayKey(h.finds[0].created)+'_0']=h.track.name;ls.set('huntNames',names)}await del('tracks',h.track.id);openHuntId=null;trackLines.clearLayers();renderLog()};
+    // delete the whole hunt: its track and every find in it, after a clear confirmation
+    $('#hKill').onclick=async()=>{const n=h.finds.length;
+      if(!confirm(`Delete the hunt “${h.name}” (${huntDate(h)})?\n\nThis permanently deletes ${[n?`${n===1?'its find and its photos':`all ${n} finds and their photos`}`:'',h.track?'its track':''].filter(Boolean).join(' and ')||'it'}. This can't be undone.`))return;
+      try{for(const f of h.finds){await del('pins',f.id);if(pinUrls[f.id]){URL.revokeObjectURL(pinUrls[f.id]);delete pinUrls[f.id]}}
+        if(h.track)await del('tracks',h.track.id)}catch(e){toast('Could not delete the hunt');return}
+      const ids=new Set(h.finds.map(f=>f.id));pins=pins.filter(x=>!ids.has(x.id));drawPins();
+      const names=ls.get('huntNames',{});if(names[h.id]){delete names[h.id];ls.set('huntNames',names)}
+      openHuntId=null;trackLines.clearLayers();toast(`Deleted “${h.name}”`);renderLog()};return}
   const hs=hunts.filter(h=>!q||txt(h).includes(q));
   l.innerHTML=hs.length?hs.map(h=>{const ph=h.finds.filter(f=>f.photo).slice(-2).reverse(),more=h.finds.length-ph.length;
     return `<li class="hunt" data-h="${esc(h.id)}"><div class="hth">${ph.map(f=>`<img src="${photoUrl(f)}" alt="">`).join('')}${!ph.length?`<span>${h.track?'〰':'0'}</span>`:more>0?`<span>+${more}</span>`:''}</div>
