@@ -1206,7 +1206,7 @@ $('#snapLib').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)logF
 const G=window.OG_GUIDE||{strategies:[],sectors:[],signs:[],rules:[]};
 const stratById=Object.fromEntries(G.strategies.map(s=>[s.id,s]));
 const stratSector=id=>{const sec=G.sectors.find(x=>x.strats.includes(id));return sec?sec.id:null};
-const SECT_ICON={forest:'<path d="M12 3l-5 8h3l-4 6h12l-4-6h3z"/><path d="M12 17v4"/>',field:'<path d="M3 20h18"/><path d="M5 20V11l5-4 5 4v9"/><path d="M15 13h5v7"/>',
+const SECT_ICON={parks:'<path d="M8 3a4 4 0 0 0-4 4c0 2 1.5 3.5 4 3.5S12 9 12 7a4 4 0 0 0-4-4z"/><path d="M8 10.5V20"/><path d="M13 16h8M14 16v4M20 16v4M13 13.5h8"/>',schools:'<path d="M3 20h18"/><path d="M5 20v-8l7-5 7 5v8"/><path d="M10 20v-5h4v5"/><path d="M12 7V3l3 1-3 1"/>',forest:'<path d="M12 3l-5 8h3l-4 6h12l-4-6h3z"/><path d="M12 17v4"/>',field:'<path d="M3 20h18"/><path d="M5 20V11l5-4 5 4v9"/><path d="M15 13h5v7"/>',
   beach:'<circle cx="17" cy="7" r="3"/><path d="M2 17c3-2 5-2 8 0s5 2 8 0 4-1 4-1"/><path d="M2 21c3-2 5-2 8 0s5 2 8 0"/>',water:'<path d="M2 8c3-2 5-2 8 0s5 2 8 0 4-1 4-1"/><path d="M12 12v9"/><circle cx="12" cy="11" r="2"/><path d="M8 18l4 3 4-3"/>'};
 $('#pStrat').innerHTML='<option value="">None</option>'+G.sectors.map(sec=>`<optgroup label="${esc(sec.title)}">${sec.strats.map(id=>`<option value="${esc(id)}">${esc(stratById[id].title)}</option>`).join('')}</optgroup>`).join('');
 // a strategy can sit in two sectors; keep the first copy of each option
@@ -1266,16 +1266,34 @@ function guideSector(id){const sec=G.sectors.find(x=>x.id===id);if(!sec)return g
   $('#gTitle').textContent=sec.title;$('#gBack').hidden=false;
   const li=a=>a.map(x=>`<li>${esc(x)}</li>`).join('');
   $('#gBody').innerHTML=`<p class="gintro">${esc(sec.intro)}</p><h3 style="margin-top:0;border:0;padding:0">Research tools</h3>
-  <ul class="tools">${sec.tools.map(([t,a])=>`<li><span>${esc(t)}</span><button class="ghost" data-a="${esc(a)}">${toolLabel[a]}</button></li>`).join('')}</ul>
+  <ul class="tools">${sec.tools.map(([t,a])=>`<li><span>${esc(t)}</span><button class="ghost" data-a="${esc(a)}">${toolLabel[a]||(a.startsWith('century:')?'List them':'Open')}</button></li>`).join('')}</ul>
   <h3 style="margin-top:6px;border:0;padding:0">Strategies</h3>
   ${sec.strats.map(sid=>{const s=stratById[sid],n=tagCount([sid]);return `<details class="strat" data-id="${esc(sid)}"><summary><b>${esc(s.title)}</b><small>${esc(s.line)}${n?` · ${n} pin${n>1?'s':''}`:''}</small></summary><div class="sbody">
     <h4>On old maps and air photos</h4><ul>${li(s.maps)}</ul><h4>On the ground</h4><ul>${li(s.ground)}</ul><h4>Where to swing</h4><ul>${li(s.swing)}</ul><h4>Typical finds</h4><ul>${li(s.finds)}</ul>
     <div class="tipbox">${esc(s.tip)}</div>${s.credit?`<p class="credit">${esc(s.credit)}</p>`:''}
     <div class="row" style="margin-top:12px"><button class="primary" data-lead="${esc(sid)}">Mark a lead for this</button></div></div></details>`}).join('')}`;
-  $$('#gBody .tools button').forEach(b=>b.onclick=()=>{const a=b.dataset.a;if(a==='lead')newLead(sec.strats[0]);else toolAct[a]()});
+  $$('#gBody .tools button').forEach(b=>b.onclick=()=>{const a=b.dataset.a;if(a==='lead')newLead(sec.strats[0]);else if(a.startsWith('century:'))guideCentury(a.slice(8),id);else toolAct[a]()});
   $$('#gBody [data-lead]').forEach(b=>b.onclick=()=>newLead(b.dataset.lead));$('#gBody').scrollTop=0}
-$('#gBack').onclick=guideHome;
-$('#guideBtn').onclick=()=>{const g=ls.get('gsec',null);if(g&&g.startsWith('county:'))guideCounty(g.slice(7));else if(g)guideSector(g);else guideHome();openSheet('#guideSheet')};
+$('#gBack').onclick=()=>{const g=ls.get('gsec',null);if(g&&g.startsWith('century:'))guideSector(g.split(':')[2]);else guideHome()};
+/* Century sites: today's schools / parks near the map, each checked against the oldest library map of its spot */
+const CENT={school:{types:['School'],noun:'school',title:'Schools near here'},park:{types:['Park','Fairground'],noun:'park',title:'Parks and fairgrounds near here'}};
+async function guideCentury(kind,back){const K=CENT[kind];ls.set('gsec',`century:${kind}:${back}`);$('#gTitle').textContent=K.title;$('#gBack').hidden=false;
+  $('#gBody').innerHTML='<p class="gintro">Looking around the middle of the map…</p>';
+  let cells=[],cat=null;try{cells=await osmNear(map);cat=await loadTopoCat()}catch(e){}
+  const c=map.getCenter(),out=[],seen=new Set();
+  for(const cell of cells)for(const r of cell){const ty=osmIdx.types[r[3]][0];if(!K.types.includes(ty)||/\b(sign|entrance|parking|washrooms?)\b/i.test(r[0]||''))continue;const k=r[0]+'|'+r[1].toFixed(3);if(seen.has(k))continue;seen.add(k);
+    const d=dist([c.lat,c.lng],[r[1],r[2]]);if(d<25000)out.push({name:r[0]||ty,ty,lat:r[1],lng:r[2],d})}
+  out.sort((a,b)=>a.d-b.d);const list=out.slice(0,40);
+  const oldest=s=>cat?cat.filter(m=>m.r&&s.lat>=m.b[0]&&s.lat<=m.b[2]&&s.lng>=m.b[1]&&s.lng<=m.b[3]).sort((a,b)=>a.y-b.y)[0]:null;
+  $('#gBody').innerHTML=`<p class="gintro">Today's ${K.noun}s within 25 km of the middle of the map, nearest first. Tap <b>Check</b> to fly there with the oldest map of that spot turned on. If the ${K.noun} is on that map in the same place, it's a century site: drop a lead pin.</p>
+    <ul class="clist">${list.length?list.map((s,i)=>{const o=oldest(s);return `<li><button data-i="${i}"><div class="t"><b>${esc(s.name)}</b><small>${s.d<1000?Math.round(s.d)+' m':(s.d/1000).toFixed(1)+' km'}${s.ty==='Fairground'?' · fairground':''}${o?` · oldest map ${o.y}`:' · no old map here yet'}</small></div><span class="prog">Check</span></button></li>`}).join('')
+      :`<li class="empty">No ${K.noun}s found near the middle of the map. Move the map to a town in your zone and try again.</li>`}</ul>
+    <p class="note">Schools and parks are public or board land: ask the school board or the town before you detect, and only outside school hours.</p>`;
+  $$('#gBody .clist [data-i]').forEach(b=>b.onclick=()=>{const s=list[+b.dataset.i],o=oldest(s);closeSheets();map.setView([s.lat,s.lng],15);
+    if(o){addTopo(o);const e=ent('T:'+o.id);if(e){e.op=70;applyStack()}toast(`${s.name}: ${o.t} ${o.y} map on. Is the ${K.noun} in the same spot? Swipe ‹|› or slide to compare.`)}
+    else toast(`${s.name}: no ready-made old map here yet. Try the 1954 air photo or Layers.`)});
+  $('#gBody').scrollTop=0}
+$('#guideBtn').onclick=()=>{guideHome();openSheet('#guideSheet')};
 
 /* ---------- Land permissions ---------- */
 const ST={prospect:{l:'Prospect',c:'#3aa0ff'},asked:{l:'Asked',c:'#ffc233'},granted:{l:'Granted',c:'#3ccf6e'},declined:{l:'Declined',c:'#ff6b5a'},expired:{l:'Expired',c:'#9a968e'}};

@@ -44,6 +44,13 @@ strategies: [
   finds:['Coins of every era','Jewellery, keys, tokens'],
   tip:'Ask at the township office or local historical society. Old fall fair sites often moved, and the old grounds are forgotten.' },
 
+{ id:'park', title:'Century parks', line:'A hundred years of picnics, band concerts, ball games and fall fairs in the same turf.',
+  maps:['A park, ball field or fairground on the 1916 or 1930s topo that is still a park today','A bandstand, grandstand or race track oval on the 1954 air photo','Town plans (Goad fire insurance plans) showing a "public square", "agricultural grounds" or "recreation ground"','Park names in local histories: Victoria Park, Memorial Park, Jubilee Park and Riverside Park are often the old ones'],
+  ground:['Big old shade trees in rows or rings (planted for picnics and walks)','A flat oval or a raised level area (old track, rink or diamond)','Old stone gateposts, a cenotaph or a bandstand footprint','Worn ground at old entrances that are no longer used'],
+  swing:['Under the oldest shade trees, where families spread blankets','Old gates and entrances, where people paid or gathered','Around the bandstand or where the grandstand stood','Behind home plate and along the old baselines','Old skating rink and toboggan hill spots, for winter losses'],
+  finds:['Coins of every era, especially 1900s to 1960s silver','Rings, earrings and religious medals','Tokens, keys, toy cars and lead soldiers','Old sports and souvenir pins'],
+  tip:'Most Ontario towns need a permit for parks, and some don\'t allow digging at all. Ask the town office first and fill your holes neatly. A tidy first visit gets you invited back.' },
+
 { id:'woods', title:'Reading the woods (forest forensics)', line:'Today\'s woodlot was often yesterday\'s farm. The trees tell you which part was what.',
   maps:['Cleared fields on the 1870s atlas or 1930s topo that are forest today','A house on an old map that sits in the middle of today\'s bush','LiDAR, when available, shows foundations and lanes under the trees'],
   ground:['Smooth, even ground with no hollows and humps: probably plowed, so it was a field','Pit-and-mound ground (a hollow beside a hump, from trees that blew over long ago): probably never plowed','Stone piles or walls full of small stones: picked from a plowed field. Only big stones: pasture.','One huge, wide-limbed tree among younger straight ones: it grew up in the open, in a pasture or a yard','Barbed or page wire grown into trunks: an old fence line','Several trunks from one stump: the area was logged','An even-aged stand of white pine, poplar or cedar: an abandoned field grown back in','Lilac, apple, day lily or periwinkle in the woods: a house stood close by'],
@@ -116,7 +123,15 @@ sectors: [
  { id:'water', title:'Underwater', line:'Swimming holes, docks, mills, landings', color:'#4a9ad6',
    intro:'Rings slip off in cold water, and every old swimming hole, dock and landing collected decades of losses. Research tells you where people swam a lifetime ago.',
    tools:[['Use old topos and the 1954 air photo to find old docks, rafts, dams and fords','maps'],['Search mill and landing names from the atlas','search'],['Mark drop-offs and dock sites as leads','lead'],['Shorelines are often private: get permission for access','land']],
-   strats:['swim','water','landing'] }
+   strats:['swim','water','landing'] },
+ { id:'parks', title:'Parks', line:'Century parks, fairs, picnic grounds', color:'#5aa79a',
+   intro:'A park that has been a park for more than 100 years holds a century of lost coins and jewellery in the same ground. The trick is telling the old parks from the new ones: check each one on the oldest map for its spot.',
+   tools:[['List the parks and fairgrounds near here, then check each one on its oldest map with one tap','century:park'],['Flip through the years: a park on the 1916 or 1930s topo that is still a park today is a century site','maps'],['Look for bandstands, race tracks and ball diamonds on the 1954 air photo','maps'],['Ask the town first: many need a permit, some say no digging at all','land'],['Mark the best spots (old gates, the bandstand, the oldest trees) as leads','lead']],
+   strats:['park','crowds','town'] },
+ { id:'schools', title:'Schools', line:'Century schoolyards, old S.S. sites', color:'#b5835a',
+   intro:'Ontario had a one-room school every few kilometres. Some schools are still on the same lot a century later, often rebuilt. Many others closed in the 1960s and the yard went back to farmland, which is easier to get permission for.',
+   tools:[['List the schools near here, then check each one on its oldest map with one tap','century:school'],['Find vanished schoolhouses: an S on the old topo or atlas with nothing there today','maps'],['Search school names and "S.S. No." numbers from local histories','search'],['Find out who owns a closed schoolhouse lot','land'],['Mark both kinds as leads','lead']],
+   strats:['school','crowds'] }
 ],
 
 // Rough outline of a 3-hour drive from East Garafraxa (hand-drawn approximation, not a drive-time calculation)
