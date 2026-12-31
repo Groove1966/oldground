@@ -22,6 +22,8 @@ def side(t):
   if 'EAST OF YONGE' in t or re.search(r'\bE\b',t):return 'E'
   if 'WEST OF YONGE' in t or re.search(r'\bW\b',t):return 'W'
   if 'RYAN' in t:return 'R'
+  if re.search(r'NORTH? OF DUNDAS',t) or re.search(r'\bN(DS)?\b',t):return 'N'   # Trafalgar, Nelson
+  if 'SOUTH OF DUNDAS' in t or re.search(r'\bS(DS)?\b',t):return 'S'
   if 'EASTERN DIVIS' in t:return 'E'      # Wellesley
   if 'WESTERN DIVIS' in t or t.strip()=='WEST':return 'W'
   m=re.search(r'\bBLOCK ([AB])\b',t)     # Wilmot blocks A and B
@@ -35,6 +37,8 @@ def ckey(c):
   if 'OWEN SOUND' in c or c in ('EOSR','WOSR','WSOR','ESOR'):return ('OSR','E' if c.startswith('E') else 'W')   # Arthur: either side of the Owen Sound Road
   # Waterloo County surveys
   if c in ('GCT','GERMAN COMPANY TRACT'):return ('GCT','')
+  if c in ('BB','BRANTS BLOCK'):return ('BB','')        # Nelson
+  if c in ('BF','BROKEN FRONT'):return ('BF','')
   m2=re.fullmatch(r'([BES])R([NS])',c) or re.fullmatch(r'GERMAN BLOCK (N|S)\w* OF (B|E|S)\w* ROAD',c)   # Wilmot German Block, north/south of Bleams, Erbs, Snyders roads
   if m2:
     a1,a2=m2.groups();road,ns=(a1,a2) if a1 in 'BES' and len(c)==3 else (a2,a1)
