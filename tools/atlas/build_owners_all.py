@@ -22,6 +22,10 @@ def side(t):
   if 'EAST OF YONGE' in t or re.search(r'\bE\b',t):return 'E'
   if 'WEST OF YONGE' in t or re.search(r'\bW\b',t):return 'W'
   if 'RYAN' in t:return 'R'
+  if 'EASTERN DIVIS' in t:return 'E'      # Wellesley
+  if 'WESTERN DIVIS' in t or t.strip()=='WEST':return 'W'
+  m=re.search(r'\bBLOCK ([AB])\b',t)     # Wilmot blocks A and B
+  if m:return m.group(1)
   if 'OLD SURVEY' in t:return 'O'
   if 'HUMBER' in t or re.search(r'\bFH\b',t):return 'H'
   if 'BAY' in t or re.search(r'\bC?B\b',t):return 'B'
@@ -29,6 +33,12 @@ def side(t):
 def ckey(c):
   c=c.strip().upper()
   if 'OWEN SOUND' in c or c in ('EOSR','WOSR','WSOR','ESOR'):return ('OSR','E' if c.startswith('E') else 'W')   # Arthur: either side of the Owen Sound Road
+  # Waterloo County surveys
+  if c in ('GCT','GERMAN COMPANY TRACT'):return ('GCT','')
+  if c in ('BOS','BEASLEYS OLD SURVEY'):return ('BOS','')
+  if c in ('BNS','BEASLEYS NEW SURVEY'):return ('BNS','')
+  m1=re.fullmatch(r'([IVXL]+)([EWAB])',c)   # compact labels like VIIIW (Wellesley) or IIIA (Wilmot)
+  if m1:return (num(m1.group(1)),m1.group(2))
   m0=re.fullmatch(r'DIVISION ([A-G])\b.*',c)
   if m0:return (m0.group(1),'')            # Guelph township divisions with no concession number
   m=re.match(r'(\d+|[IVXL]+|[A-F])\b(.*)',c)
