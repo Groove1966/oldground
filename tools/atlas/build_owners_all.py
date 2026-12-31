@@ -27,7 +27,11 @@ def side(t):
   if 'BAY' in t or re.search(r'\bC?B\b',t):return 'B'
   return ''
 def ckey(c):
-  c=c.strip().upper();m=re.match(r'(\d+|[IVXL]+|[A-F])\b(.*)',c)
+  c=c.strip().upper()
+  if 'OWEN SOUND' in c or c in ('EOSR','WOSR','WSOR','ESOR'):return ('OSR','E' if c.startswith('E') else 'W')   # Arthur: either side of the Owen Sound Road
+  m0=re.fullmatch(r'DIVISION ([A-G])\b.*',c)
+  if m0:return (m0.group(1),'')            # Guelph township divisions with no concession number
+  m=re.match(r'(\d+|[IVXL]+|[A-F])\b(.*)',c)
   if not m:return (c,'')
   return (num(m.group(1)),side(m.group(2)))
 # owners by (file, con key, lot number)
