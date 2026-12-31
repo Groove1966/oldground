@@ -822,7 +822,7 @@ function lotPopup(lt,d,ll){const el=document.createElement('div');
   el.querySelector('.sv').onclick=()=>map.closePopup(pop);
   el.querySelector('[data-a=pin]').onclick=()=>{map.closePopup(pop);openPin({id:uid(),lat:ll.lat,lng:ll.lng,acc:null,picked:true,type:'lead',mapId:focusMapId(),
     name:lt.o?`${d.year||'Atlas'}: ${lt.o.map(o=>o.n).join(', ')}`:`Lot ${lt.l} Con ${lt.c}`,notes:`Lot ${lt.l}, Con ${lt.c}, ${d.twp}${lt.o?` — ${d.year||'atlas'} owner: `+lt.o.map(o=>o.n).join(', '):''}`})}}
-if(PERSONAL)OVL.owners={name:'Atlas landowners (1870s)',chip:'Owners',sub:'Lot lines with the owner names from the 1870s county atlases. Tap a lot for details. So far: Wellington (1877) and York (1878) townships, more being added.',make:ownLayer};
+if(PERSONAL)OVL.owners={name:'Atlas landowners (1870s)',chip:'Owners',sub:'Lot lines with the owner names from the 1870s county atlases. Tap a lot for details. So far: Garafraxa (1877) in full, York County (1878) filling in; the rest of Wellington, then Peel, Waterloo and Halton, coming.',make:ownLayer};
 /* ---------- Lot lines: Ontario's lot fabric (OGL-Ontario), one file per township, loaded for what's on screen ---------- */
 function lotsLayer(){const g=L.featureGroup(),lbl=L.layerGroup(),done=new Set(),polys=[];let busy=false;
   const fill=async()=>{if(busy||map.getZoom()<12)return;busy=true;

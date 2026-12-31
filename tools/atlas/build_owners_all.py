@@ -5,7 +5,9 @@ ROOT=os.path.join(os.path.dirname(__file__),'..','..');LOT=os.path.join(ROOT,'at
 # McGill township name -> lot file (default: lower-case, spaces to hyphens)
 TWP={'Garafraxa East':'garafraxa','Garafraxa West':'garafraxa','Luther West':'luther','Luther East':'luther','Gwillimbury East':'east-gwillimbury',
      'Gwillimbury North':'north-gwillimbury','Gwillimbury West':'west-gwillimbury','Scarboro':'scarborough','King North':'king','King South':'king',
-     'York North':'york','York South East':'york','York South West':'york'}
+     'York North':'york','York South East':'york','York South West':'york',
+     'Chinguacousy North':'chinguacousy','Chinguacousy South':'chinguacousy','Toronto North':'toronto','Toronto South':'toronto',
+     'Dumfries North':'dumfries','Trafalgar North':'trafalgar','Trafalgar South':'trafalgar','Esquesing North':'esquesing','Esquesing South':'esquesing'}
 R={'I':1,'V':5,'X':10,'L':50,'C':100}
 def num(s):
   s=s.strip().upper()
