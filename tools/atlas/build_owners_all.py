@@ -21,11 +21,13 @@ def side(t):
   t=t.upper()
   if 'EAST OF YONGE' in t or re.search(r'\bE\b',t):return 'E'
   if 'WEST OF YONGE' in t or re.search(r'\bW\b',t):return 'W'
+  if 'RYAN' in t:return 'R'
+  if 'OLD SURVEY' in t:return 'O'
+  if 'HUMBER' in t or re.search(r'\bFH\b',t):return 'H'
   if 'BAY' in t or re.search(r'\bC?B\b',t):return 'B'
-  if 'HUMBER' in t:return 'H'
   return ''
 def ckey(c):
-  c=c.strip().upper();m=re.match(r'(\d+|[IVXL]+)\b(.*)',c)
+  c=c.strip().upper();m=re.match(r'(\d+|[IVXL]+|[A-F])\b(.*)',c)
   if not m:return (c,'')
   return (num(m.group(1)),side(m.group(2)))
 # owners by (file, con key, lot number)
@@ -38,7 +40,9 @@ for path in sys.argv[1:]:
     for con,lot,size in p['lots']:
       lt=re.match(r'\d+',lot.strip())
       if not lt:skipped['odd lot']+=1;continue
-      own[(f,ckey(con),int(lt.group()))].append({'n':(p['first']+' '+p['last']).strip(),'t':p['twp'],'y':p['year'],**({'o':p['occ']} if p['occ'] else {})})
+      k=ckey(con)
+      if p['twp']=='King North' and k[1]=='':k=(k[0],'R')   # King North is Ryan's Survey
+      own[(f,k,int(lt.group()))].append({'n':(p['first']+' '+p['last']).strip(),'t':p['twp'],'y':p['year'],**({'o':p['occ']} if p['occ'] else {})})
 os.makedirs(OUT,exist_ok=True);index=[];stats=[]
 for f in sorted({k[0] for k in own}|set(names)):
   rows=json.load(open(os.path.join(LOT,f+'.json')))
@@ -50,6 +54,9 @@ for f in sorted({k[0] for k in own}|set(names)):
     n,sd=k
     if sd in byn.get(n,()):return k
     if sd=='' and len(byn.get(n,()))==1:return (n,next(iter(byn[n])))
+    if sd=='':
+      c=byn.get(n,set())-{'R','O'}
+      if len(c)==1:return (n,next(iter(c)))
     if sd and byn.get(n)=={''}:return (n,'')
     return None
   want=collections.defaultdict(list);miss=0
