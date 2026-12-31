@@ -35,6 +35,10 @@ def ckey(c):
   if 'OWEN SOUND' in c or c in ('EOSR','WOSR','WSOR','ESOR'):return ('OSR','E' if c.startswith('E') else 'W')   # Arthur: either side of the Owen Sound Road
   # Waterloo County surveys
   if c in ('GCT','GERMAN COMPANY TRACT'):return ('GCT','')
+  m2=re.fullmatch(r'([BES])R([NS])',c) or re.fullmatch(r'GERMAN BLOCK (N|S)\w* OF (B|E|S)\w* ROAD',c)   # Wilmot German Block, north/south of Bleams, Erbs, Snyders roads
+  if m2:
+    a1,a2=m2.groups();road,ns=(a1,a2) if a1 in 'BES' and len(c)==3 else (a2,a1)
+    return ('GB'+road,ns)
   if c in ('BOS','BEASLEYS OLD SURVEY'):return ('BOS','')
   if c in ('BNS','BEASLEYS NEW SURVEY'):return ('BNS','')
   m1=re.fullmatch(r'([IVXL]+)([EWAB])',c)   # compact labels like VIIIW (Wellesley) or IIIA (Wilmot)
