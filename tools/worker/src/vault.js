@@ -6,7 +6,7 @@
 // A cron job (see crawl()) fills the vault ahead of time, a region at a time, politely.
 //
 // Every source here is open data that allows copying and commercial use with credit:
-//   Ontario orthophotography SWOOP 2015 / 2020 / 2025 (Open Government Licence – Ontario)
+//   Ontario orthophotography SWOOP 2006, SMD 2008, SWOOP 2015 / 2020 / 2025 (Open Government Licence – Ontario)
 //   NRCan LiDAR-derived hillshade (Open Government Licence – Canada)
 
 const HALF = 20037508.342789244;
@@ -14,11 +14,18 @@ const bbox3857 = (z, x, y) => { const s = 2 * HALF / 2 ** z, x0 = -HALF + x * s,
 const GEO = 'https://ws.geoservices.lrc.gov.on.ca/arcgis5/rest/services/AerialImagery/GEO_Imagery_Data_Service_';
 const geo = svc => (z, x, y) => `${GEO}${svc}/ImageServer/exportImage?bbox=${bbox3857(z, x, y)}&bboxSR=3857&imageSR=3857&size=256,256&format=jpg&bandIds=0,1,2&f=image`;
 
+const ARC = 'https://tiles.arcgis.com/tiles/TJH5KDher0W13Kgo/arcgis/rest/services/';
+const arc = svc => (z, x, y) => `${ARC}${svc}/MapServer/tile/${z}/${y}/${x}`;
+
 export const LAYERS = {
   ph2025: { maxZ: 19, type: 'image/jpeg', empty: 1200,
     src: (z, x, y) => `https://ws.lioservices.lrc.gov.on.ca/arcgis2/rest/services/LIO_Imagery/Ontario_Imagery_Web_Map_Service/MapServer/tile/${z}/${y}/${x}` },
   ph2020: { maxZ: 19, type: 'image/jpeg', empty: 1200, src: geo('2018to2022') },
   ph2015: { maxZ: 19, type: 'image/jpeg', empty: 1200, src: geo('2013to2017') },
+  // 2006 and 2008: Ontario's cached tile services on ArcGIS Online. Their tile grid is offset from the standard web grid
+  // (origin -20037700, 30241100), so <x>/<y> for these two are THAT grid's numbers; the app's OffsetTiles places them.
+  ph2006: { maxZ: 19, type: 'image/jpeg', empty: 900, grid: 'esri', src: arc('SWOOP_2006_TPK') },
+  ph2008: { maxZ: 19, type: 'image/jpeg', empty: 900, grid: 'esri', src: arc('SMD_2008_TPK') },
   lidar: { maxZ: 17, type: 'image/png', empty: 2500,
     src: (z, x, y) => `https://datacube.services.geo.ca/ows/elevation?service=WMS&version=1.3.0&request=GetMap&layers=dtm-hillshade&styles=&format=image%2Fpng&transparent=true&crs=EPSG:3857&width=512&height=512&bbox=${bbox3857(z, x, y)}` },
 };
@@ -78,13 +85,18 @@ export const JOBS = [
   { layer: 'lidar', box: CORE, z0: 9, z1: 17 },
   { layer: 'ph2020', box: CORE, z0: 9, z1: 18 },
   { layer: 'ph2015', box: CORE, z0: 9, z1: 18 },
+  { layer: 'ph2006', box: CORE, z0: 9, z1: 18 },
+  { layer: 'ph2008', box: CORE, z0: 9, z1: 18 },
   { layer: 'ph2025', box: SOUTH, z0: 9, z1: 17 },
   { layer: 'lidar', box: SOUTH, z0: 9, z1: 16 },
   { layer: 'ph2020', box: SOUTH, z0: 9, z1: 17 },
   { layer: 'ph2015', box: SOUTH, z0: 9, z1: 17 },
 ];
 const txy = (lat, lng, z) => { const n = 2 ** z; return [Math.floor((lng + 180) / 360 * n), Math.floor((1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n)]; };
-const range = (box, z) => { const [s, w, n, e] = box, [x0, y0] = txy(n, w, z), [x1, y1] = txy(s, e, z); return { x0, x1, y0, y1 }; };
+// Esri's offset grid (ph2006, ph2008): origin -20037700, 30241100 in web-Mercator metres, standard resolutions
+const txyEsri = (lat, lng, z) => { const r = 156543.03392804097 / 2 ** z, X = lng * HALF / 180, Y = Math.log(Math.tan((90 + lat) * Math.PI / 360)) * 6378137;
+  return [Math.floor((X + 20037700) / (256 * r)), Math.floor((30241100 - Y) / (256 * r))]; };
+const range = (box, z, layer) => { const f = LAYERS[layer]?.grid === 'esri' ? txyEsri : txy, [s, w, n, e] = box, [x0, y0] = f(n, w, z), [x1, y1] = f(s, e, z); return { x0, x1, y0, y1 }; };
 
 export async function crawl(env, n) {
   const sk = 'v/_crawl.json';
@@ -97,11 +109,11 @@ export async function crawl(env, n) {
   while (budget > 0 && st.retry.length) { work.push(st.retry.shift()); budget--; }   // earlier failures first
   while (budget > 0 && st.job < JOBS.length) {
     const j = JOBS[st.job];
-    if (st.z === null) { st.z = j.z0; const r = range(j.box, st.z); st.x = r.x0; st.y = r.y0; }
-    const r = range(j.box, st.z);
+    if (st.z === null) { st.z = j.z0; const r = range(j.box, st.z, j.layer); st.x = r.x0; st.y = r.y0; }
+    const r = range(j.box, st.z, j.layer);
     work.push([j.layer, st.z, st.x, st.y]); budget--;
     // advance the cursor
-    if (++st.x > r.x1) { st.x = r.x0; if (++st.y > r.y1) { if (++st.z > j.z1) { st.job++; st.z = null; } else { const r2 = range(j.box, st.z); st.x = r2.x0; st.y = r2.y0; } } }
+    if (++st.x > r.x1) { st.x = r.x0; if (++st.y > r.y1) { if (++st.z > j.z1) { st.job++; st.z = null; } else { const r2 = range(j.box, st.z, j.layer); st.x = r2.x0; st.y = r2.y0; } } }
   }
   const results = await Promise.all(work.map(async ([l, z, x, y]) => {
     const k = key(l, z, x, y);

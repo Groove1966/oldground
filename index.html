@@ -615,6 +615,14 @@ const FallbackTiles=L.TileLayer.extend({
     img.onload=()=>done(null,tile);img.onerror=()=>{if(dz<5&&c.z-dz>2){dz++;load()}else done(new Error('tile'),tile)};
     load();return tile}
 });
+// Same, for tile services on Esri's offset grid (origin -20037700, 30241100 in web-Mercator metres, standard zoom levels):
+// tile (x,y) there covers pixels 256·(x,y) − D(z) of the standard grid, D = origin offset in pixels at that zoom.
+const OffsetTiles=FallbackTiles.extend({
+  _d(z){const r=156543.03392804097/2**z;return L.point(Math.round(191.6572108/r),Math.round(10203591.657211/r))},   // whole pixels: no seams between tiles
+  _getTiledPixelBounds(c){const b=L.TileLayer.prototype._getTiledPixelBounds.call(this,c),d=this._d(this._tileZoom);return L.bounds(b.min.add(d),b.max.add(d))},
+  _getTilePos(c){return c.scaleBy(this.getTileSize()).subtract(this._d(c.z)).subtract(this._level.origin)},
+  _tileCoordsToNwSe(c){const m=this._map,s=this.getTileSize(),d=this._d(c.z),p=c.scaleBy(s).subtract(d);return[m.unproject(p,c.z),m.unproject(p.add(s),c.z)]}
+});
 const SAT_URL='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 const MAPS_HOST='https://maps.oldground.workers.dev';
 const BASE_URL=`${MAPS_HOST}/base/{z}/{x}/{y}.mvt`;
@@ -778,6 +786,8 @@ let lidarOk=0,lidarErr=0,lidarWarned=false;
 /* ---------- Air photos by year: Ontario's open imagery (OGL-Ontario) ----------
    2025: the fast cached provincial tiles. Older flights: drawn on request by Ontario's imagery data service. */
 const PHOTO_YEARS=[
+  {id:'ph2006',y:2006,url:`${MAPS_HOST}/v/ph2006/{z}/{x}/{y}`,mz:19,grid:1,sub:'Ontario air photo, 2006, Wellington and southwestern Ontario. Open data from Geospatial Ontario.'},
+  {id:'ph2008',y:2008,url:`${MAPS_HOST}/v/ph2008/{z}/{x}/{y}`,mz:19,grid:1,sub:'Ontario air photo, 2008, Dufferin, Simcoe and Muskoka. Open data from Geospatial Ontario.'},
   {id:'ph2015',y:2015,url:`${MAPS_HOST}/v/ph2015/{z}/{x}/{y}`,mz:19,sub:'Ontario air photo, spring 2015 across Wellington and the southwest (2013–2014 flights farther east). Open data from Geospatial Ontario.'},
   {id:'ph2020',y:2020,url:`${MAPS_HOST}/v/ph2020/{z}/{x}/{y}`,mz:19,sub:'Ontario air photo, spring 2020 across Wellington and the southwest (2018–2019 flights farther east). Open data from Geospatial Ontario.'},
   {id:'ph2025',y:2025,url:PHOTO_URL,free:true,sub:'Ontario air photo, spring 2025 across Wellington and the southwest (2023–2024 flights farther east). Open data from Geospatial Ontario.'}];
@@ -838,7 +848,7 @@ function lotInfo(c,l,tn,ll){const el=document.createElement('div');
   el.querySelector('.sv').onclick=()=>map.closePopup(pop);
   el.querySelector('[data-a=pin]').onclick=()=>{map.closePopup(pop);openPin({id:uid(),lat:ll.lat,lng:ll.lng,acc:null,picked:true,type:'lead',mapId:focusMapId(),name:`Lot ${l} Con ${c}`,notes:`Lot ${l}, Con ${c}, ${tn} township`})}}
 PHOTO_YEARS.forEach(P=>{OVL[P.id]={name:`${P.y} air photo`,chip:`${P.y} photo`,sub:P.sub+(isPro()||P.free?'':' Free plan: the sample area only.'),
-  make:()=>new FallbackTiles(P.url,{maxNativeZoom:P.mz||19,maxZoom:21,minZoom:P.url===PHOTO_URL?0:9,...(P.free?{}:freeBounds()),attribution:'Air photos: Ontario Ministry of Natural Resources (OGL-Ontario)'})}});
+  make:()=>new (P.grid?OffsetTiles:FallbackTiles)(P.url,{maxNativeZoom:P.mz||19,maxZoom:21,minZoom:P.url===PHOTO_URL?0:9,...(P.free?{}:freeBounds()),attribution:'Air photos: Ontario Ministry of Natural Resources (OGL-Ontario)'})}});
 OVL.lots={name:'Lot lines',chip:'Lots',sub:'Ontario lots and concessions, the way farmland is described in deeds. Zoom in to see lot numbers; tap a lot for details.',make:lotsLayer};
 let stack=ls.get('stack',[]),focusId=ls.get('focus',null);const lyr={};
 /* ---------- Library topos: OCUL historical topo maps, pre-lined-up, served from our Cloudflare map server ---------- */
