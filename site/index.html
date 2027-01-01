@@ -64,6 +64,14 @@ nav .btn{min-height:40px;padding:0 18px;font-size:15px}
 .faq details{background:var(--card);border-radius:14px;padding:18px 22px}
 .faq summary{cursor:pointer;font-weight:600;font-size:18px;list-style-position:outside}
 .faq details p{color:var(--soft);margin-top:12px}
+.founder{background:var(--light);color:var(--dark-ink)}
+.founder .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(32px,6vw,80px);align-items:center}
+.founder img{width:100%;height:auto;border-radius:22px;box-shadow:0 24px 60px rgba(0,0,0,.25)}
+.founder .txt{display:flex;flex-direction:column;gap:16px}
+.founder .txt p{color:var(--dark-soft);font-size:18px}
+.founder .tag{color:#B03A14}
+.founder .sig{font-family:Fraunces,Georgia,serif;font-size:22px;color:var(--dark-ink)!important}
+@media(max-width:820px){.founder .wrap{grid-template-columns:minmax(0,1fr)}.founder img{max-width:420px;justify-self:center}}
 .phone{border:9px solid #2D2A23;border-radius:44px;box-shadow:0 30px 80px rgba(0,0,0,.55);overflow:hidden;background:#000}
 .phone img{width:100%;height:auto}
 .hero .phone{width:min(400px,100%);justify-self:center;transform:rotate(2deg)}
@@ -389,7 +397,19 @@ footer .sp{margin-left:auto;display:flex;gap:20px;flex-wrap:wrap}
   </div>
 </section>
 
-<!-- Founder note goes here once Carmen sends the words and a photo. -->
+<section class="band founder" id="founder">
+  <div class="wrap">
+    <img src="img/founder.jpg" alt="Carmen Ritter in a ploughed field, smiling and holding up a find" width="960" height="1200" loading="lazy">
+    <div class="txt">
+      <p class="tag">Why I built it</p>
+      <h2>Made by a detectorist, for detectorists</h2>
+      <p>I’m Carmen Ritter. I swing a detector around East Garafraxa, in Wellington County, and I’ve spent 40 years in business. My wife Debbie and I have run our own company, Groove Identification Solutions, since 2006.</p>
+      <p>The best hunts start at the kitchen table, with an old map, an air photo and a lot number, long before the first swing. I got tired of juggling a dozen websites to find where the farmhouse stood and whose door to knock on, so I built the tool I wanted in my own pocket.</p>
+      <p>If it helps you find better ground and make a few new friends on the farm, it’s done its job. See you in the field.</p>
+      <p class="sig">Carmen Ritter, founder</p>
+    </div>
+  </div>
+</section>
 
 <section class="band" id="respect">
   <div class="wrap two">
