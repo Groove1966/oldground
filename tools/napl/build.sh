@@ -9,7 +9,8 @@ SRC=https://datacube-prod-data-public.s3.ca-central-1.amazonaws.com/store/imager
 ITEM=$(basename $1); MAXZ=${2:-17}
 grep -qx "$ITEM" done.txt 2>/dev/null && { echo "$ITEM already published"; exit 0; }
 echo "$(date -u +%T) $ITEM: download"
-curl -sS --retry 5 -C - -o $ITEM.tif "$SRC/$1-mosaic.tif"
+SIZE=$(curl -sI "$SRC/$1-mosaic.tif" | tr -d '\r' | awk 'tolower($1)=="content-length:"{print $2}')
+[ "$(stat -c %s $ITEM.tif 2>/dev/null)" = "$SIZE" ] || curl -sS --retry 5 -C - -o $ITEM.tif "$SRC/$1-mosaic.tif"   # resumes a partial download
 echo "$(date -u +%T) $ITEM: tiles to zoom $MAXZ"
 # the film scans are grayscale: present them as three identical colour bands (no copy on disk) so WebP tiles can be written
 [ -f $ITEM.vrt ] || gdalbuildvrt -q -separate -srcnodata 0 -vrtnodata 0 $ITEM.vrt $ITEM.tif $ITEM.tif $ITEM.tif
