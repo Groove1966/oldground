@@ -2,6 +2,7 @@
 // POST /api/identify  {images: [base64 JPEG, ~1024 px] (1 to 4: front, back, edge…) or image, lat, lng, depth, vdi, code}  ->  {ident}.  Pro only (beta code checked here).
 // Nothing is stored: the photo goes to Claude and the answer comes back to the phone, where the find is saved.
 import Anthropic from '@anthropic-ai/sdk';
+import { record } from './costs.js';
 import { BETA_HASHES, OWNER_HASHES } from './beta.js';
 
 const MODEL = 'claude-opus-5-6';
@@ -55,7 +56,7 @@ async function askClaude(env, images, ctx) {
   const r = JSON.parse(text);
   if (!CATEGORIES.includes(r.category)) r.category = 'Other';
   r.check = (r.check || []).slice(0, 4);
-  return { ident: r, usage: res.usage };
+  return { ident: r, usage: [{ model: res.model, ...res.usage }] };
 }
 
 export async function identify(req, env, cors) {
@@ -73,7 +74,8 @@ export async function identify(req, env, cors) {
   if (used >= cap) return json({ error: 'limit', message: `You've used all ${cap} identifications for this month. They reset on the 1st.` }, 429, cors);
   try {
     const depth = b.depth === '' || b.depth == null || isNaN(+b.depth) ? null : +b.depth;
-    const { ident } = await askClaude(env, images, { lat, lng, depth, vdi: String(b.vdi || '').slice(0, 20), note: String(b.note || '').slice(0, 200) });
+    const { ident, usage } = await askClaude(env, images, { lat, lng, depth, vdi: String(b.vdi || '').slice(0, 20), note: String(b.note || '').slice(0, 200) });
+    await record(env, 'identify', usage);
     await env.MAPS.put(ukey, String(used + 1));
     return json({ ident, left: cap - used - 1 }, 200, cors);
   } catch (e) {

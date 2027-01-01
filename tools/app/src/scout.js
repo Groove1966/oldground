@@ -4,6 +4,7 @@
 // Reports are saved in R2 (MAPS bucket, scout/v1/...) so each place is paid for once and free for everyone after.
 import Anthropic from '@anthropic-ai/sdk';
 import { BETA_HASHES, OWNER_HASHES } from './beta.js';
+import { record } from './costs.js';
 
 const MODEL = 'claude-opus-5-6';
 const NEW_PER_MONTH = 10;              // brand-new reports per subscriber per month; saved reports are unlimited
@@ -186,6 +187,7 @@ export async function scout(req, env, cors) {
   try {
     const g = await gather(env, lat, lng);
     const { report, usage } = await askClaude(env, q, lat, lng, g);
+    await record(env, 'scout', usage);
     await anchorLeads(env, report, lat, lng);
     const out = { q, lat, lng, created: new Date().toISOString(), report, meta: { usage, candidates: g.cands.length } };
     await env.MAPS.put(key, JSON.stringify(out), { httpMetadata: { contentType: 'application/json' } });

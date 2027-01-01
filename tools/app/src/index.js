@@ -1,6 +1,7 @@
 // OldGround app server: serves the app's files from the R2 bucket oldground-app, the Scout helper at /api/scout and the find identifier at /api/identify.
 import { scout } from './scout.js';
 import { identify } from './identify.js';
+import { costsApi, COSTS_PAGE } from './costs.js';
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8',
   json: 'application/json; charset=utf-8', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', webp: 'image/webp',
   ico: 'image/x-icon', txt: 'text/plain; charset=utf-8', webmanifest: 'application/manifest+json' };
@@ -17,6 +18,8 @@ export default {
       if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
       return url.pathname === '/api/scout' ? scout(req, env, cors) : identify(req, env, cors);
     }
+    if (url.pathname === '/api/costs') return costsApi(req, env, {});
+    if (url.pathname === '/costs') return new Response(COSTS_PAGE, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('method', { status: 405 });
     let key = decodeURIComponent(url.pathname.slice(1));
     if (key === '' || key.endsWith('/')) key += 'index.html';
