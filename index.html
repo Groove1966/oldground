@@ -351,7 +351,7 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
   <header><h2>Layers and maps</h2><button class="x" data-close>Done</button></header>
   <div class="body">
     <h3 style="margin-top:0;border:0;padding:0">Ready-made maps for this spot</h3>
-    <p class="note" style="margin-top:0">Ontario topographic maps from 1906 to the 1970s, already lined up. Move the map to where you'll hunt and this list updates.</p>
+    <p class="note" style="margin-top:0">Ontario topographic maps from 1906 to the 1970s, plus historical air photos where available, already lined up. Move the map to where you'll hunt and this list updates.</p>
     <ul class="list" id="topoList"></ul>
     <h3>Layer stack</h3>
     <p class="note" style="margin-top:0">Top of the list draws on top. Tap a name to put it on the Now/Then slider.</p>
@@ -847,16 +847,18 @@ const isTopo=id=>String(id).startsWith('T:');
 const topoOf=id=>topos.find(t=>'T:'+t.id===id);
 const topoBounds=t=>L.latLngBounds([t.b[0]-.004,t.b[1]-.006],[t.b[2]+.004,t.b[3]+.006]);
 const topoUrl=id=>`${MAPS_HOST}/${id}/{z}/{x}/{y}.webp`;
+const isAir=t=>!!t&&t.k==='photo';   // NRCan National Air Photo Library years (open data, OGL-Canada) share the topo list
+const keepT=m=>({id:m.id,t:m.t,y:m.y,sc:m.sc,b:m.b,...(m.k?{k:m.k,mz:m.mz}:{})});
 async function loadTopoCat(){if(topoCat)return topoCat;try{const r=await fetch('topos.json');topoCat=(await r.json()).maps}catch(e){topoCat=null}return topoCat}
 const isMapId=id=>!!id&&!OVL[id];
 const ent=id=>stack.find(e=>e.id===id);
-const nameOf=id=>OVL[id]?OVL[id].name:isTopo(id)?(()=>{const t=topoOf(id)||{};return `${t.t} ${t.y} topo`})():((maps.find(m=>m.id===id)||{}).name||'Old map');
+const nameOf=id=>OVL[id]?OVL[id].name:isTopo(id)?(()=>{const t=topoOf(id)||{};return `${t.t} ${t.y} ${isAir(t)?'air photo':'topo'}`})():((maps.find(m=>m.id===id)||{}).name||'Old map');
 const chipOf=id=>OVL[id]?OVL[id].chip:isTopo(id)?String((topoOf(id)||{}).y||'Topo'):(()=>{const m=maps.find(x=>x.id===id)||{};return String(m.year||m.name||'Map')})();
 function paneFor(id){const n='stk'+String(id).replace(/[^a-z0-9]/gi,'');if(!map.getPane(n)){const el=map.createPane(n);el.style.pointerEvents='none'}return n}
 function layerFor(id){if(lyr[id])return lyr[id];let l;
   if(OVL[id])l=OVL[id].make();else if(isTopo(id)){const t=topoOf(id);if(!t)return null;let bb=topoBounds(t);
     if(!isPro()){if(!bb.intersects(FREE_AREA))return null;bb=L.latLngBounds([Math.max(bb.getSouth(),FREE_AREA.getSouth()),Math.max(bb.getWest(),FREE_AREA.getWest())],[Math.min(bb.getNorth(),FREE_AREA.getNorth()),Math.min(bb.getEast(),FREE_AREA.getEast())])}
-    l=new FallbackTiles(topoUrl(t.id),{bounds:bb,minZoom:9,minNativeZoom:10,maxNativeZoom:16,maxZoom:21,attribution:'Topo maps: OCUL / Natural Resources Canada (public domain)'})}else{const m=maps.find(x=>x.id===id);if(!m||!m.T)return null;l=new AffineOverlay(urlFor(m),m.w,m.h,m.T,1)}
+    l=new FallbackTiles(topoUrl(t.id),{bounds:bb,minZoom:9,minNativeZoom:10,maxNativeZoom:t.mz||16,maxZoom:21,attribution:isAir(t)?'Historical air photos: National Air Photo Library, Natural Resources Canada (Open Government Licence – Canada)':'Topo maps: OCUL / Natural Resources Canada (public domain)'})}else{const m=maps.find(x=>x.id===id);if(!m||!m.T)return null;l=new AffineOverlay(urlFor(m),m.w,m.h,m.T,1)}
   L.setOptions(l,{pane:paneFor(id)});return lyr[id]=l}
 function syncStack(){ // make sure every map and overlay has a stack entry; drop deleted maps
   const ids=new Set([...maps.filter(m=>m.T).map(m=>m.id),...topos.map(t=>'T:'+t.id)]);
@@ -897,7 +899,7 @@ function renderChips(){const c=$('#chips'),mc=map.getCenter(),here=topos.filter(
   c.querySelectorAll('.chip[data-offer]').forEach(b=>b.onclick=()=>addTopo(topoOffer.find(m=>m.id===b.dataset.offer)));
   const a=$('#chipAdd');if(a)a.onclick=()=>$('#mapsBtn').click()}
 /* old maps from the library that cover the middle of the screen but aren't added yet: offered as dashed "+ 1936" chips */
-function addTopo(m){if(!m)return;const id='T:'+m.id;if(!topoOf(id)){topos.push({id:m.id,t:m.t,y:m.y,sc:m.sc,b:m.b});ls.set('topos',topos)}
+function addTopo(m){if(!m)return;const id='T:'+m.id;if(!topoOf(id)){topos.push(keepT(m));ls.set('topos',topos)}
   syncStack();soloMap(id);updateOffer();toast(`${m.t} ${m.y} map added and showing. Slide to fade it over today.`)}
 async function updateOffer(){const cat=await loadTopoCat();if(!cat)return;const c=map.getCenter(),inC=m=>c.lat>=m.b[0]&&c.lat<=m.b[2]&&c.lng>=m.b[1]&&c.lng<=m.b[3],added=new Set(topos.map(t=>t.id)),seen=new Set(topos.filter(inC).map(t=>t.y));
   const nx=map.getZoom()<9?[]:cat.filter(m=>m.r&&!added.has(m.id)&&c.lat>=m.b[0]&&c.lat<=m.b[2]&&c.lng>=m.b[1]&&c.lng<=m.b[3]&&(isPro()||FREE_AREA.contains(c)))
@@ -909,7 +911,7 @@ const EYE='<svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2
 let stackAwayOpen=false;
 const awayTopo=id=>isTopo(id)&&topoOf(id)&&!topoBounds(topoOf(id)).contains(map.getCenter());
 function renderStack(){const l=$('#stackList');const here=[...stack].reverse().filter(e=>!awayTopo(e.id)),away=[...stack].reverse().filter(e=>awayTopo(e.id));
-  const subOf=e=>{const m=maps.find(x=>x.id===e.id);return OVL[e.id]?OVL[e.id].sub:isTopo(e.id)?(()=>{const t=topoOf(e.id)||{};return `Ontario topo ${t.y} · 1:${(t.sc||0).toLocaleString()} · lined up for you`})():`${m&&m.year?m.year+' · ':''}fit ±${Math.round((m&&m.rms)||0)} m`};
+  const subOf=e=>{const m=maps.find(x=>x.id===e.id);return OVL[e.id]?OVL[e.id].sub:isTopo(e.id)?(()=>{const t=topoOf(e.id)||{};return isAir(t)?`Air photo ${t.y} · Natural Resources Canada · lined up for you`:`Ontario topo ${t.y} · 1:${(t.sc||0).toLocaleString()} · lined up for you`})():`${m&&m.year?m.year+' · ':''}fit ±${Math.round((m&&m.rms)||0)} m`};
   l.innerHTML=(here.length?'<li class="lsec">Maps for this spot</li>':'')+here.map((e,k)=>`<li class="lrow${focusId===e.id?' focus':''}" data-id="${esc(e.id)}"><button class="eye" aria-pressed="${e.vis}" aria-label="Show or hide ${esc(nameOf(e.id))}">${EYE}</button>
       <div class="t"><b>${esc(nameOf(e.id))}</b><small>${esc(subOf(e))}</small><input type="range" min="0" max="100" value="${e.op}" aria-label="${esc(nameOf(e.id))} opacity"></div>
       <div class="ord"><button data-mv="1" ${k===0?'disabled':''} aria-label="Move up">▲</button><button data-mv="-1" ${k===here.length-1?'disabled':''} aria-label="Move down">▼</button></div></li>`).join('')
@@ -956,14 +958,14 @@ async function renderTopoList(){const l=$('#topoList');if(!l)return;const cat=aw
   if(!cat){l.innerHTML='<li class="empty"><div>The map list needs a connection the first time. Try again on Wi-Fi.</div></li>';return}
   const c=map.getCenter(),here=cat.filter(m=>c.lat>=m.b[0]&&c.lat<=m.b[2]&&c.lng>=m.b[1]&&c.lng<=m.b[3]);
   const ready=here.filter(m=>m.r).sort((a,b)=>a.y-b.y),later=here.length-ready.length,added=new Set(topos.map(t=>t.id));
-  l.innerHTML=(ready.length?ready.map(m=>`<li data-tid="${esc(m.id)}"><div class="t"><b>${esc(m.t)} ${m.y}</b><small>Topo map · 1:${m.sc.toLocaleString()} · already lined up</small></div>
+  l.innerHTML=(ready.length?ready.map(m=>`<li data-tid="${esc(m.id)}"><div class="t"><b>${esc(m.t)} ${m.y}</b><small>${isAir(m)?'Historical air photo':'Topo map · 1:'+m.sc.toLocaleString()} · already lined up</small></div>
       ${!isPro()&&!topoBounds(m).intersects(FREE_AREA)?`<button class="ghost pro" data-a="pro">Pro</button>`:added.has(m.id)?`<button class="ghost" data-a="show">Show</button><button class="ghost danger" data-a="rm" aria-label="Remove ${esc(m.t)} ${m.y}">Remove</button>`:`<button class="primary" data-a="add">Add</button>`}</li>`).join('')
     :`<li class="empty"><div><b>${here.length?'Maps for this spot are still being prepared.':'No library maps here.'}</b> ${here.length?'Check back soon.':'Move the map inside your hunting zone.'}</div></li>`)
     +(later&&ready.length?`<li class="lbase">${later} more map${later>1?'s':''} of this spot still being prepared</li>`:'');
   l.querySelectorAll('li[data-tid]').forEach(li=>{const m=cat.find(x=>x.id===li.dataset.tid),id='T:'+m.id;
     const show=()=>{soloMap(id);map.fitBounds(topoBounds(m),{maxZoom:13});closeSheets()};
     li.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const a=b.dataset.a;
-      if(a==='add'){if(!topoOf(id)){topos.push({id:m.id,t:m.t,y:m.y,sc:m.sc,b:m.b});ls.set('topos',topos)}syncStack();show();toast(`${m.t} ${m.y} added. Tip: save this area under Offline areas before you head out.`)}
+      if(a==='add'){if(!topoOf(id)){topos.push(keepT(m));ls.set('topos',topos)}syncStack();show();toast(`${m.t} ${m.y} added. Tip: save this area under Offline areas before you head out.`)}
       else if(a==='pro')openPro('Ready-made maps outside the free sample area are part of Pro.');
       else if(a==='show')show();
       else{topos=topos.filter(t=>t.id!==m.id);ls.set('topos',topos);if(lyr[id]){map.removeLayer(lyr[id]);delete lyr[id]}if(focusId===id)focusId=null;syncStack();applyStack();renderTopoList()}})})}
@@ -1624,7 +1626,7 @@ const SRC={street:{u:(x,y,z)=>L.Util.template(BASE_URL,{x,y,z}),mz:15,kb:2},sat:
 const tpls=layers=>['street',...((PERSONAL?{sat:['sat'],both:['sat','topo'],lidar:['sat','lidar','shade'],all:['sat','topo','lidar','shade']}:{sat:[],both:[],lidar:['lidar','shade'],all:['lidar','shade']})[layers]||[])];
 // added library topos that overlap an area: their tiles, clipped to the map sheet, up to z16
 function topoParts(b,maxZ){return topos.map(t=>{const s=Math.max(b.s,t.b[0]),w=Math.max(b.w,t.b[1]),n=Math.min(b.n,t.b[2]),e=Math.min(b.e,t.b[3]);
-  return s<n&&w<e?{t,rs:tileRanges({s,w,n,e},Math.min(16,maxZ))}:null}).filter(Boolean)}
+  return s<n&&w<e?{t,rs:tileRanges({s,w,n,e},Math.min(t.mz||16,maxZ))}:null}).filter(Boolean)}
 function* tileUrls(a){for(const r of tileRanges(a.b,a.maxZ))for(let x=r.x0;x<=r.x1;x++)for(let y=r.y0;y<=r.y1;y++)for(const k of tpls(a.layers)){const sr=SRC[k];if(r.z<=sr.mz)yield sr.u(x,y,r.z)}
   for(const p of topoParts(a.b,a.maxZ))for(const r of p.rs)for(let x=r.x0;x<=r.x1;x++)for(let y=r.y0;y<=r.y1;y++)yield `${MAPS_HOST}/${p.t.id}/${r.z}/${x}/${y}.webp`}
 const countFor=(b,maxZ,layers)=>{const rs=tileRanges(b,maxZ);let n=0,kb=0;for(const k of tpls(layers)){const sr=SRC[k];for(const r of rs)if(r.z<=sr.mz){n+=r.count;kb+=r.count*sr.kb}}
