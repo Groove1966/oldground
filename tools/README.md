@@ -1,5 +1,16 @@
 # OldGround map tools
 
+## Data rule: open licences only
+
+Every map, photo and dataset in the product must come from a **standing open licence or the public domain**, such as
+the Open Government Licence – Ontario or – Canada, CC-BY, or ODbL. Nothing that depends on someone's permission,
+a research-only or non-commercial term, a signed agreement, or a purchase whose reuse terms are unclear:
+permissions can be withdrawn and we would lose control of the product. We keep our own copy of everything we use.
+
+Ruled out under this rule (January 2027): Archives of Ontario air photos, U of T 1954 air photos, McGill atlas-owner
+names, Canadiana scans, NRCan air photos sold one at a time, Esri imagery (personal edition only, never copied).
+
+
 Not part of the app. These scripts build the ready-made historical topo maps and the server that delivers them.
 
 - `topo/`: turns an OCUL historical topo JPG into lined-up map tiles.
