@@ -1,4 +1,4 @@
-# build_owners_all.py <recs.jsonl>... : join McGill county-atlas owner records to the app's lot outlines (atlas/lotlines/<twp>.json)
+# build_owners_all.py <recs.jsonl>... : join atlas owner records (transcribed from public-domain atlas scans) to the app's lot outlines (atlas/lotlines/<twp>.json)
 # and write atlas/owners/<twp>.json plus atlas/owners/index.json. Re-run any time more records arrive.
 import json,re,sys,os,collections
 ROOT=os.path.join(os.path.dirname(__file__),'..','..');LOT=os.path.join(ROOT,'atlas','lotlines');OUT=os.path.join(ROOT,'atlas','owners')
@@ -97,7 +97,7 @@ for f in sorted({k[0] for k in own}|set(names)):
   miss+=sum(len(v) for k,v in want.items() if k not in hit)
   yr=years[f].most_common(1)[0][0] if years[f] else None
   twp=f.replace('-',' ').title()
-  json.dump({'twp':twp,'year':yr,'src':f'Owners: Canadian County Atlas Digital Project, McGill University ({yr} atlas). Lots: Ontario Geographic Lot Fabric (Open Government Licence – Ontario)','lots':lots},
+  json.dump({'twp':twp,'year':yr,'src':f'Owners: {yr} county atlas (public domain). Lots: Ontario Geographic Lot Fabric (Open Government Licence – Ontario)','lots':lots},
             open(os.path.join(OUT,f+'.json'),'w'),separators=(',',':'))
   index.append({'id':f,'twp':twp,'y':yr,'b':[round(v,3) for v in b],'n':sum('o' in x for x in lots)})
   stats.append(f"{twp}: {len(lots)} lots, {sum('o' in x for x in lots)} with owners, {miss} owner-lots unmatched")

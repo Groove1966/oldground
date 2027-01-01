@@ -796,7 +796,7 @@ const OVL={
   shade:{name:'Terrain shade',chip:'Shade',sub:'Our own shading from the national 30 m elevation model, relief exaggerated 3×. Covers all of southern Ontario, coarser than LiDAR. Good for hills, valleys, old river terraces and lake shorelines.',
     make:()=>new FallbackTiles(SHADE_URL,{maxNativeZoom:SHADE_MAXZ,maxZoom:21,...freeBounds(),attribution:'Terrain: NRCan MRDEM (OGL-Canada)'})}
 };
-/* ---------- Atlas landowners (1870s county atlases): McGill county-atlas names joined to Ontario's lot fabric, one file per township ---------- */
+/* ---------- Atlas landowners (1870s county atlases): atlas names joined to Ontario's lot fabric, one file per township ---------- */
 let OWN_FILES=null;const ownData={};
 const ownStyle={color:'#7a4a12',weight:1,opacity:.8,fillColor:'#f3d9a4',fillOpacity:.08};
 function ownLayer(){const g=L.featureGroup(),lbl=L.layerGroup();let loading=false;
@@ -817,12 +817,13 @@ function ownLayer(){const g=L.featureGroup(),lbl=L.layerGroup();let loading=fals
 function lotPopup(lt,d,ll){const el=document.createElement('div');
   el.innerHTML=`<h4>Lot ${esc(lt.l)}, Concession ${esc(lt.c)}</h4><small>${esc(lt.o?[...new Set(lt.o.map(o=>o.t))].join(' / '):d.twp+' township')}</small>`+
     (lt.o?`<ul>${lt.o.map(o=>`<li>${esc(o.n)} <small>${esc(String(o.y||''))}${o.o?' · '+esc(o.o):''}</small></li>`).join('')}</ul>`:'<small>No owner listed in the atlas for this lot.</small>')+
-    `<a class="sv" href="${svUrl(ll)}" target="_blank" rel="noopener">👁 Street View here</a><button data-a="pin">📍 Pin this lot as a lead</button><div class="lotsrc">Names: ${esc(String(d.year||'1870s'))} county atlas (McGill County Atlas project). Lot lines: Ontario lot fabric, ±100 m.</div>`;
+    `<a class="sv" href="${svUrl(ll)}" target="_blank" rel="noopener">👁 Street View here</a><button data-a="pin">📍 Pin this lot as a lead</button><div class="lotsrc">Names: ${esc(String(d.year||'1870s'))} county atlas. Lot lines: Ontario lot fabric, ±100 m.</div>`;
   const pop=L.popup({className:'hold',autoPanPadding:[20,90]}).setLatLng(ll).setContent(el).openOn(map);
   el.querySelector('.sv').onclick=()=>map.closePopup(pop);
   el.querySelector('[data-a=pin]').onclick=()=>{map.closePopup(pop);openPin({id:uid(),lat:ll.lat,lng:ll.lng,acc:null,picked:true,type:'lead',mapId:focusMapId(),
     name:lt.o?`${d.year||'Atlas'}: ${lt.o.map(o=>o.n).join(', ')}`:`Lot ${lt.l} Con ${lt.c}`,notes:`Lot ${lt.l}, Con ${lt.c}, ${d.twp}${lt.o?` — ${d.year||'atlas'} owner: `+lt.o.map(o=>o.n).join(', '):''}`})}}
-if(PERSONAL)OVL.owners={name:'Atlas landowners (1870s)',chip:'Owners',sub:'Lot lines with the owner names from the 1870s county atlases. Tap a lot for details. Covers York (1878), Wellington (1877), Peel (1877), Waterloo (1881) and Halton (1877) counties.',make:ownLayer};
+const OWNERS_READY=false; // McGill-derived names removed 2027-01-01; re-enable once rebuilt from public-domain atlas scans
+if(OWNERS_READY&&PERSONAL)OVL.owners={name:'Atlas landowners (1870s)',chip:'Owners',sub:'Lot lines with the owner names from the 1870s county atlases. Tap a lot for details. Covers York (1878), Wellington (1877), Peel (1877), Waterloo (1881) and Halton (1877) counties.',make:ownLayer};
 /* ---------- Lot lines: Ontario's lot fabric (OGL-Ontario), one file per township, loaded for what's on screen ---------- */
 function lotsLayer(){const g=L.featureGroup(),lbl=L.layerGroup(),done=new Set(),polys=[];let busy=false;
   const fill=async()=>{if(busy||map.getZoom()<12)return;busy=true;
