@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OldGround</title>
-<meta name="claude:search" content="Marketing home page for OldGround, a metal-detecting research app for Ontario. It shows old topo maps over today's air photos, an AI research guide called Scout, lot and concession lines, and a Free versus Pro plan. Includes a LiDAR video and a 1954-versus-today air photo swipe. Dark charcoal page with parchment map textures, orange highlights and phone screenshots, like an outdoor app landing page.">
+<meta name="claude:search" content="Marketing home page for OldGround, a metal-detecting research app for Ontario. It shows old topo maps over today's air photos, an AI research guide called Scout, lot and concession lines, and a Free versus Pro plan. Includes a LiDAR video and a 2006-versus-2025 air photo swipe, and a beta sign-up form. Dark charcoal page with parchment map textures, orange highlights and phone screenshots, like an outdoor app landing page.">
 <meta name="description" content="Old maps over today's ground. OldGround puts old Ontario topo maps, air photos, lot lines and local history on your phone, for metal detectorists.">
 <meta name="theme-color" content="#121211">
 <link rel="icon" href="img/oldground-mark.svg">
@@ -85,7 +85,7 @@ nav .btn{min-height:40px;padding:0 18px;font-size:15px}
 .vid video{width:100%;height:auto;border-radius:20px;background:#000;box-shadow:0 30px 70px rgba(0,0,0,.5);display:block}
 .vid .fine{font-size:14px;color:var(--soft)}
 
-/* 1954 swipe */
+/* air photo swipe */
 .y54{background:var(--light);color:var(--dark-ink)}
 .y54 .lede{color:var(--dark-soft)}
 .y54 .tag{color:#B03A14}
@@ -97,7 +97,7 @@ nav .btn{min-height:40px;padding:0 18px;font-size:15px}
 .sw .old{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
 .sbar{position:absolute;top:0;bottom:0;left:var(--x);width:3px;margin-left:-1.5px;background:#fff;pointer-events:none}
 .sknob{position:absolute;top:50%;left:var(--x);width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:var(--orange);border:3px solid #fff;display:grid;place-items:center;color:#1A0E08;font-weight:700;pointer-events:none}
-.lb{position:absolute;top:12px;padding:4px 14px;border-radius:999px;background:rgba(18,18,17,.8);font-weight:600;font-size:15px;pointer-events:none}
+.lb{position:absolute;top:12px;padding:4px 14px;border-radius:999px;background:rgba(18,18,17,.8);font-weight:600;font-size:15px;color:#F4EEE2;pointer-events:none}
 .lb.l{left:12px}.lb.r{right:12px}
 .sw:focus-visible{outline:3px solid var(--orange);outline-offset:3px}
 
@@ -138,6 +138,15 @@ nav .btn{min-height:40px;padding:0 18px;font-size:15px}
 .beta p{font-size:19px}
 .beta .btn{background:#1A0E08;color:var(--ink)}
 .beta .btn:hover{background:#000}
+.su{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:14px 16px;text-align:left}
+.su label{display:flex;flex-direction:column;gap:6px;font-size:15px;font-weight:600}
+.su input,.su select{font:inherit;font-weight:400;font-size:17px;padding:12px 14px;border:2px solid #1A0E08;border-radius:10px;background:#FFF8EE;color:#1A0E08;min-width:0}
+.su .ck{grid-column:1/-1;flex-direction:row;align-items:flex-start;gap:10px;font-weight:400}
+.su .ck input{width:22px;height:22px;margin-top:2px;flex:none;accent-color:#1A0E08}
+.su .btn{grid-column:1/-1;justify-self:center;border:0;cursor:pointer;font:inherit;font-weight:700}
+.su .hp{position:absolute;left:-9999px}
+.sumsg{grid-column:1/-1;text-align:center;font-weight:600;min-height:1.4em}
+@media(max-width:620px){.su{grid-template-columns:minmax(0,1fr)}}
 
 footer{padding:40px max(5vw,16px);color:var(--soft);font-size:14px}
 footer .wrap{display:flex;gap:24px;flex-wrap:wrap;align-items:center}
@@ -195,7 +204,7 @@ footer .sp{margin-left:auto;display:flex;gap:20px;flex-wrap:wrap}
     <div><b>139</b><span>old topo maps online</span></div>
     <div><b>17,554</b><span>place names, lost hamlets included</span></div>
     <div><b>394</b><span>townships of lot lines</span></div>
-    <div><b>3</b><span>years of air photos to compare</span></div>
+    <div><b>5</b><span>years of air photos to compare</span></div>
   </div>
 </section>
 
@@ -211,20 +220,20 @@ footer .sp{margin-left:auto;display:flex;gap:20px;flex-wrap:wrap}
   </div>
 </section>
 
-<section class="y54 band" id="y1954">
+<section class="y54 band" id="years">
   <div class="wrap">
     <div class="txt">
-      <p class="tag">From the archives · coming soon</p>
-      <h2>Back to 1954</h2>
-      <p class="lede">Ontario’s 1954 air photos show the farms, laneways and rail lines of 70 years ago. Drag across the picture to wipe between 1954 and today at Lake Belwood.</p>
+      <p class="tag">Air photos by year</p>
+      <h2>Watch the land change</h2>
+      <p class="lede">Fields go back to bush, pits open and close, new streets cover old farms. Drag across the picture to wipe between 2006 and 2025 at Lake Belwood, then do the same anywhere in the app.</p>
     </div>
-    <div class="sw" id="sw" tabindex="0" role="slider" aria-label="Swipe between 1954 and today" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" style="--x:50%">
-      <img src="img/belwood-today.jpg" alt="Lake Belwood today: subdivisions on the west shore, fields to the east" width="1600" height="1067" loading="lazy">
-      <img class="old" src="img/belwood-1954.jpg" alt="Lake Belwood in 1954: farm fields on both shores and the Canadian Pacific rail line" width="1600" height="1067" loading="lazy">
-      <span class="lb l">1954</span><span class="lb r">Today</span>
+    <div class="sw" id="sw" tabindex="0" role="slider" aria-label="Swipe between 2006 and 2025" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" style="--x:50%">
+      <img src="img/belwood-2025.jpg" alt="Lake Belwood in 2025: fields, bush and the north edge of Fergus" width="1600" height="1067" loading="lazy">
+      <img class="old" src="img/belwood-2006.jpg" alt="The same view of Lake Belwood in 2006" width="1600" height="1067" loading="lazy">
+      <span class="lb l">2006</span><span class="lb r">2025</span>
       <div class="sbar"></div><div class="sknob">⇆</div>
     </div>
-    <p class="fine">Sample. 1954 photo: Hunting Survey Corporation, scanned and lined up by the University of Toronto Map &amp; Data Library. Today: Ontario Imagery, Government of Ontario. We’re asking permission to add the 1954 photos to the app.</p>
+    <p class="fine">Straight from the app, north of Fergus. Air photos: Ontario Imagery, Government of Ontario (Open Government Licence – Ontario).</p>
   </div>
 </section>
 
@@ -282,8 +291,9 @@ footer .sp{margin-left:auto;display:flex;gap:20px;flex-wrap:wrap}
     <div class="txt">
       <p class="tag">Read the land</p>
       <h2>Air photos by year</h2>
-      <p class="lede">Compare Ontario’s 2015, 2020 and 2025 air photos to see what’s been ploughed, built or cleared.</p>
+      <p class="lede">Compare Ontario’s 2006, 2008, 2015, 2020 and 2025 air photos to see what’s been ploughed, built or cleared.</p>
       <ul>
+        <li>Historical air photos back to 1950 for Markham and the Ottawa area, with more places as they’re released.</li>
         <li>Fade LiDAR over the photo to match bumps in the ground to what’s on top.</li>
         <li>Put an old topo map on top and the lost buildings line up with what’s left.</li>
       </ul>
@@ -353,6 +363,7 @@ footer .sp{margin-left:auto;display:flex;gap:20px;flex-wrap:wrap}
       <ul>
         <li>Old topo maps from Natural Resources Canada, scanned by Ontario’s university libraries</li>
         <li>Air photos and lot lines from the Government of Ontario</li>
+        <li>Historical air photos from Natural Resources Canada’s National Air Photo Library</li>
         <li>Place names and LiDAR elevation from Natural Resources Canada</li>
         <li>Street map from OpenStreetMap contributors</li>
       </ul>
@@ -365,8 +376,18 @@ footer .sp{margin-left:auto;display:flex;gap:20px;flex-wrap:wrap}
   <div class="wrap">
     <h2>Help us build it</h2>
     <p>We’re looking for Ontario detectorists to field-test OldGround this season and tell us what’s missing. Beta testers get a free Pro code.</p>
-    <a class="btn" href="https://app.oldground.workers.dev/">Open the app</a>
-    <p style="font-size:15px">Beta sign-up opens soon. For now, ask us for a code.</p>
+    <form class="su" id="su" novalidate>
+      <label>Your name<input name="name" autocomplete="name" maxlength="80" required></label>
+      <label>Email<input name="email" type="email" autocomplete="email" maxlength="120" required></label>
+      <label>Where do you detect?<input name="area" maxlength="80" placeholder="Town or county"></label>
+      <label>How long have you been detecting?
+        <select name="exp"><option value="">Choose one</option><option>Just starting</option><option>1 to 5 years</option><option>5 to 15 years</option><option>15 years or more</option></select></label>
+      <label class="hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
+      <label class="ck"><input type="checkbox" name="ok" required> Yes, email me about the OldGround beta and launch. I can unsubscribe anytime.</label>
+      <button class="btn" type="submit">Sign me up</button>
+      <p class="sumsg" id="sumsg" role="status"></p>
+    </form>
+    <p style="font-size:15px">We only use your email for OldGround news, never share or sell it, and you can ask us to delete it anytime. Or just <a href="https://app.oldground.workers.dev/" style="color:inherit">open the app</a> and try the free area now.</p>
   </div>
 </section>
 
@@ -382,6 +403,19 @@ footer .sp{margin-left:auto;display:flex;gap:20px;flex-wrap:wrap}
 </footer>
 
 <script>
+// beta sign-up: stored on our own server (app.oldground.workers.dev/api/signup)
+(()=>{const f=document.getElementById('su'),m=document.getElementById('sumsg');if(!f)return;
+f.addEventListener('submit',async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));d.ok=!!f.ok.checked;
+  if(!d.name.trim())return m.textContent='Please add your name.';
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email.trim()))return m.textContent='Please check your email address.';
+  if(!d.ok)return m.textContent='Please tick the box so we can email you.';
+  const b=f.querySelector('button');b.disabled=true;m.textContent='Sending…';
+  try{const r=await fetch('https://app.oldground.workers.dev/api/signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok){f.querySelectorAll('label,button').forEach(x=>x.hidden=true);m.textContent='You’re on the list! We’ll email you a beta code as spots open up.'}
+    else{m.textContent=j.message||'Something went wrong. Please try again.';b.disabled=false}}
+  catch(err){m.textContent='No connection. Please try again.';b.disabled=false}})})();
+
 {
   const v=document.getElementById('sw');
   const set=p=>{p=Math.max(0,Math.min(100,p));v.style.setProperty('--x',p+'%');v.setAttribute('aria-valuenow',Math.round(p))};

@@ -38,3 +38,10 @@ tile pass in `?t=`. Passes are signed 30-day tickets from the app server's `/api
 given to Pro codes; both servers share the `TILE_SECRET` secret. The app renews a pass in its last week.
 To cut off a code, add its id (first 10 hex of its fingerprint, the middle part of its passes) to the map
 server's `REVOKED` variable. When billing arrives, `/api/pass` is where an active subscription gets checked.
+
+## Beta sign-ups
+
+The website's sign-up form posts to the app server's `/api/signup` (`tools/app/src/signup.js`). Each sign-up is one
+JSON file in the maps bucket under `signups/` (not publicly served), keyed by a hash of the email so repeats don't
+duplicate, with the consent wording and date kept for Canada's anti-spam law. The owner views them, and downloads a
+CSV, at https://app.oldground.workers.dev/signups with the owner code.
