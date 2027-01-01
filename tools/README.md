@@ -29,3 +29,12 @@ Not part of the app. These scripts build the ready-made historical topo maps and
 Source maps: OCUL Historical Topographic Map Digitization Project (public domain).
 
 The scripts use the scratch paths from the session that built them. Change those paths before rerunning.
+
+## Paid-layer lock (tile passes)
+
+Inside the free sample area (43.45–44.05 N, 80.85–80.05 W) every layer is free. Outside it, the map server
+(`tools/worker/src/gate.js`) serves every layer except the street map and the 2025 air photo only with a valid
+tile pass in `?t=`. Passes are signed 30-day tickets from the app server's `/api/pass` (`tools/app/src/pass.js`),
+given to Pro codes; both servers share the `TILE_SECRET` secret. The app renews a pass in its last week.
+To cut off a code, add its id (first 10 hex of its fingerprint, the middle part of its passes) to the map
+server's `REVOKED` variable. When billing arrives, `/api/pass` is where an active subscription gets checked.
