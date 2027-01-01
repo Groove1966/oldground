@@ -1,6 +1,7 @@
 {
  "ready": [
-  "napl-markham-1960"
+  "napl-markham-1960",
+  "napl-markham-1974"
  ],
  "items": [
   {
@@ -15,7 +16,8 @@
     -79.4025,
     43.9433,
     -79.156
-   ]
+   ],
+   "r": 1
   },
   {
    "id": "napl-markham-1960",
