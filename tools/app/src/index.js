@@ -1,7 +1,8 @@
-// OldGround app server: serves the app's files from the R2 bucket oldground-app, the Scout helper at /api/scout and the find identifier at /api/identify.
+// OldGround app server: serves the app's files from the R2 bucket oldground-app, the Scout helper at /api/scout, the find identifier at /api/identify and tile passes at /api/pass.
 import { scout } from './scout.js';
 import { identify } from './identify.js';
 import { costsApi, COSTS_PAGE } from './costs.js';
+import { passApi } from './pass.js';
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8',
   json: 'application/json; charset=utf-8', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', webp: 'image/webp',
   ico: 'image/x-icon', txt: 'text/plain; charset=utf-8', webmanifest: 'application/manifest+json' };
@@ -11,11 +12,12 @@ const FRESH = new Set(['index.html', 'sw.js', 'manifest.json', 'topos.json', 'gu
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
-    if (url.pathname === '/api/scout' || url.pathname === '/api/identify') {
+    if (url.pathname === '/api/scout' || url.pathname === '/api/identify' || url.pathname === '/api/pass') {
       // the personal edition (GitHub address) calls Scout from another address
       const origin = req.headers.get('Origin') || '';
       const cors = /^https:\/\/groove1966\.github\.io$/.test(origin) ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Vary': 'Origin' } : {};
       if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+      if (url.pathname === '/api/pass') return passApi(req, env, cors);
       return url.pathname === '/api/scout' ? scout(req, env, cors) : identify(req, env, cors);
     }
     if (url.pathname === '/api/costs') return costsApi(req, env, {});

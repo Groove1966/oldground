@@ -2,7 +2,8 @@
 // the OpenStreetMap base map /base/<z>/<x>/<y>.mvt from zoom-split base-*.pmtiles,
 // and the 2020 air photos /ph2020/<z>/<x>/<y>.webp from per-region ph2020/9-<x>-<y>.pmtiles.
 import { PMTiles, ResolvedValueCache } from 'pmtiles';
-import { serveVault, crawl } from './vault.js';
+import { serveVault, crawl, LAYERS } from './vault.js';
+import { OPEN_LAYERS, inFree, passOk, PRO_ONLY } from './gate.js';
 
 class R2Source {
   constructor(bucket, key) { this.bucket = bucket; this.key = key; }
@@ -33,7 +34,12 @@ export default {
     const url = new URL(req.url);
     // the tile vault: our own permanent copy of the open photo and LiDAR layers
     const v = url.pathname.match(/^\/v\/([a-z0-9]+)\/(\d{1,2})\/(\d+)\/(\d+)$/);
-    if (v) return serveVault(req, env, ctx, v[1], +v[2], +v[3], +v[4]);
+    // the cache key leaves out the pass, so every subscriber shares one cached copy of each tile
+    const ck = new Request(url.origin + url.pathname);
+    if (v) {
+      if (!OPEN_LAYERS.has(v[1]) && !inFree(+v[2], +v[3], +v[4], LAYERS[v[1]]?.grid === 'esri') && !(await passOk(env, url.searchParams.get('t')))) return PRO_ONLY(CORS);
+      return serveVault(ck, env, ctx, v[1], +v[2], +v[3], +v[4]);
+    }
     if (url.pathname === '/v/_status' || url.pathname === '/v/_cron') { const o = await env.MAPS.get(url.pathname === '/v/_cron' ? 'v/_cron.json' : 'v/_crawl.json'); return new Response(o ? o.body : '{}', { headers: { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }); }
     if (url.pathname === '/v/_crawl') {   // manual run, for testing: needs the CRAWL_KEY secret
       if (!env.CRAWL_KEY || url.searchParams.get('k') !== env.CRAWL_KEY) return new Response('forbidden', { status: 403, headers: CORS });
@@ -42,10 +48,11 @@ export default {
     }
     const m = url.pathname.match(/^\/([A-Za-z0-9_.()-]+)\/(\d{1,2})\/(\d+)\/(\d+)\.(webp|mvt)$/);
     if (!m) return new Response('OldGround map server', { status: url.pathname === '/' ? 200 : 404, headers: CORS });
-    const edge = caches.default;
-    const hit = await edge.match(req);
-    if (hit) return hit;
     let [, map, z, x, y, ext] = m;
+    if (!OPEN_LAYERS.has(map) && !inFree(+z, +x, +y, false) && !(await passOk(env, url.searchParams.get('t')))) return PRO_ONLY(CORS);
+    const edge = caches.default;
+    const hit = await edge.match(ck);
+    if (hit) return hit;
     if ((map === 'base') !== (ext === 'mvt')) return new Response('not found', { status: 404, headers: CORS });
     if (map === 'base') { if (+z > 15) return new Response(null, { status: 204, headers: CORS }); map = +z <= 13 ? 'base-lo' : +z === 14 ? 'base-z14' : (+x < 9070 ? 'base-z15w' : 'base-z15e'); }
     // 2020 air photos: one archive per zoom-9 region, holding zooms 9-16 (Ontario SWOOP 2020, OGL-Ontario)
@@ -57,7 +64,7 @@ export default {
     catch (e) { archives.delete(map); if (map.startsWith('ph2020/')) return new Response(null, { status: 204, headers: { ...CORS, 'Cache-Control': 'public, max-age=3600' } }); return new Response('not found', { status: 404, headers: CORS }); }
     if (!t) return new Response(null, { status: 204, headers: { ...CORS, 'Cache-Control': 'public, max-age=86400' } });
     const res = new Response(t.data, { headers: { ...CORS, 'Content-Type': ext === 'mvt' ? 'application/x-protobuf' : 'image/webp', 'Cache-Control': 'public, max-age=2592000, immutable' } });
-    ctx.waitUntil(edge.put(req, res.clone()));
+    ctx.waitUntil(edge.put(ck, res.clone()));
     return res;
   }
 };
