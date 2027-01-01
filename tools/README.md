@@ -9,6 +9,10 @@ Not part of the app. These scripts build the ready-made historical topo maps and
   - `publish.sh`: uploads that file to the R2 bucket `oldground-maps`.
   - `mkcat.py`: rebuilds the app's `topos.json`.
 - `worker/`: the Cloudflare Worker at https://maps.oldground.workers.dev that serves `/<map id>/<z>/<x>/<y>.webp` from the PMTiles files in R2.
+  - `src/vault.js`: the tile vault, `/v/<layer>/<z>/<x>/<y>` for the open photo and LiDAR layers (ph2025, ph2020, ph2015, lidar).
+    A tile is fetched once from Ontario or NRCan, then kept in R2 for good. A cron job fills the vault ahead of time,
+    Wellington first, then southern Ontario. Progress: https://maps.oldground.workers.dev/v/_status (last cron run: /v/_cron).
+  - `CRAWL_BATCH` in wrangler.toml: tiles per minute. The free Workers plan allows about 45; Workers Paid allows far more.
   - Deploy: `npx wrangler deploy`.
 
 Source maps: OCUL Historical Topographic Map Digitization Project (public domain).

@@ -7,3 +7,9 @@ workers_dev = true
 [[r2_buckets]]
 binding = "MAPS"
 bucket_name = "oldground-maps"
+
+[triggers]
+crons = ["* * * * *"]   # fill the tile vault a batch a minute
+
+[vars]
+CRAWL_BATCH = "40"   # the free Workers plan allows 50 outside fetches a run; raise to ~800 on Workers Paid

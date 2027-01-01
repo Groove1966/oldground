@@ -1,0 +1,5 @@
+{
+  "name": "oldground-maps-worker",
+  "private": true,
+  "dependencies": { "pmtiles": "^4.3.0" }
+}

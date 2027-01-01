@@ -618,7 +618,8 @@ const FallbackTiles=L.TileLayer.extend({
 const SAT_URL='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 const MAPS_HOST='https://maps.oldground.workers.dev';
 const BASE_URL=`${MAPS_HOST}/base/{z}/{x}/{y}.mvt`;
-const PHOTO_URL='https://ws.lioservices.lrc.gov.on.ca/arcgis2/rest/services/LIO_Imagery/Ontario_Imagery_Web_Map_Service/MapServer/tile/{z}/{y}/{x}';
+// the open photo and LiDAR layers come from our own tile vault on the map server (copied from Ontario and NRCan open data)
+const PHOTO_URL=`${MAPS_HOST}/v/ph2025/{z}/{x}/{y}`;
 const TOPO_URL='https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}';
 const bases={
   sat:new FallbackTiles(SAT_URL,{maxNativeZoom:19,maxZoom:21,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}),
@@ -769,29 +770,21 @@ const AffineOverlay=L.Layer.extend({
 let maps=[];const urls={};
 const opEl=$('#op');
 const urlFor=m=>urls[m.id]||(urls[m.id]=URL.createObjectURL(m.blob));
-const LIDAR_WMS='https://datacube.services.geo.ca/ows/elevation';
+const LIDAR_URL=`${MAPS_HOST}/v/lidar/{z}/{x}/{y}`;
 // our own terrain shade: NRCan's 30 m national elevation model (MRDEM, OGL-Canada), relief ×3, served from our map server
 const SHADE_URL=`${MAPS_HOST}/shade-on/{z}/{x}/{y}.webp`;
-let lidarCfg=ls.get('lidarCfg',{layer:'dtm-hillshade',crs:'EPSG:3857'});
 const HALF=20037508.342789244,LIDAR_MAXZ=17,SHADE_MAXZ=13;
-function wmsUrl(x,y,z){const sz=2*HALF/2**z,x0=-HALF+x*sz,y1=HALF-y*sz;let bb;
-  if(lidarCfg.crs==='EPSG:4326'){const nw=L.CRS.EPSG3857.unproject(L.point(x0,y1)),se=L.CRS.EPSG3857.unproject(L.point(x0+sz,y1-sz));bb=[se.lat,nw.lng,nw.lat,se.lng].map(v=>v.toFixed(7))}
-  else bb=[x0,y1-sz,x0+sz,y1].map(v=>v.toFixed(2));
-  return `${LIDAR_WMS}?service=WMS&version=1.3.0&request=GetMap&layers=${encodeURIComponent(lidarCfg.layer)}&styles=&format=image%2Fpng&transparent=true&crs=${lidarCfg.crs}&width=512&height=512&bbox=${bb.join(',')}`}
 let lidarOk=0,lidarErr=0,lidarWarned=false;
 /* ---------- Air photos by year: Ontario's open imagery (OGL-Ontario) ----------
    2025: the fast cached provincial tiles. Older flights: drawn on request by Ontario's imagery data service. */
-const GEO_IMG='https://ws.geoservices.lrc.gov.on.ca/arcgis5/rest/services/AerialImagery/GEO_Imagery_Data_Service_';
-const airPhotoUrl=svc=>(x,y,z)=>{const sz=2*HALF/2**z,x0=-HALF+x*sz,y1=HALF-y*sz;
-  return `${GEO_IMG}${svc}/ImageServer/exportImage?bbox=${[x0,y1-sz,x0+sz,y1].map(v=>v.toFixed(2)).join(',')}&bboxSR=3857&imageSR=3857&size=256,256&format=jpg&bandIds=0,1,2&f=image`};
 const PHOTO_YEARS=[
-  {id:'ph2015',y:2015,svc:'2013to2017',sub:'Ontario air photo, spring 2015 across Wellington and the southwest (2013–2014 flights farther east). Open data from Geospatial Ontario.'},
-  {id:'ph2020',y:2020,url:`${MAPS_HOST}/ph2020/{z}/{x}/{y}.webp`,mz:16,sub:'Ontario air photo, spring 2020, southwestern Ontario including Wellington. Our own copy, still being made: it fills in outward from East Garafraxa over the next day or so.'},
+  {id:'ph2015',y:2015,url:`${MAPS_HOST}/v/ph2015/{z}/{x}/{y}`,mz:19,sub:'Ontario air photo, spring 2015 across Wellington and the southwest (2013–2014 flights farther east). Open data from Geospatial Ontario.'},
+  {id:'ph2020',y:2020,url:`${MAPS_HOST}/v/ph2020/{z}/{x}/{y}`,mz:19,sub:'Ontario air photo, spring 2020 across Wellington and the southwest (2018–2019 flights farther east). Open data from Geospatial Ontario.'},
   {id:'ph2025',y:2025,url:PHOTO_URL,free:true,sub:'Ontario air photo, spring 2025 across Wellington and the southwest (2023–2024 flights farther east). Open data from Geospatial Ontario.'}];
 const isPhoto=id=>String(id).startsWith('ph');
 const OVL={
   lidar:{name:'LiDAR bare earth',chip:'LiDAR',sub:'Natural Resources Canada, about 1 m detail where flown. Blank = not flown yet. Straight lines, squares and hollows are lanes, foundations and cellar holes.',
-    make:()=>new FallbackTiles('',{urlFn:wmsUrl,maxNativeZoom:LIDAR_MAXZ,maxZoom:21,...freeBounds(),attribution:'LiDAR © NRCan (OGL-Canada)'})
+    make:()=>new FallbackTiles(LIDAR_URL,{maxNativeZoom:LIDAR_MAXZ,maxZoom:21,...freeBounds(),attribution:'LiDAR © NRCan (OGL-Canada)'})
       .on('tileload',()=>lidarOk++).on('tileerror',()=>{lidarErr++;if(!lidarWarned&&lidarErr>6&&!lidarOk){lidarWarned=true;toast(navigator.onLine?'The LiDAR service isn\'t answering right now. Try again later.':'No signal: LiDAR shows only in downloaded areas.')}})},
   shade:{name:'Terrain shade',chip:'Shade',sub:'Our own shading from the national 30 m elevation model, relief exaggerated 3×. Covers all of southern Ontario, coarser than LiDAR. Good for hills, valleys, old river terraces and lake shorelines.',
     make:()=>new FallbackTiles(SHADE_URL,{maxNativeZoom:SHADE_MAXZ,maxZoom:21,...freeBounds(),attribution:'Terrain: NRCan MRDEM (OGL-Canada)'})}
@@ -845,16 +838,8 @@ function lotInfo(c,l,tn,ll){const el=document.createElement('div');
   el.querySelector('.sv').onclick=()=>map.closePopup(pop);
   el.querySelector('[data-a=pin]').onclick=()=>{map.closePopup(pop);openPin({id:uid(),lat:ll.lat,lng:ll.lng,acc:null,picked:true,type:'lead',mapId:focusMapId(),name:`Lot ${l} Con ${c}`,notes:`Lot ${l}, Con ${c}, ${tn} township`})}}
 PHOTO_YEARS.forEach(P=>{OVL[P.id]={name:`${P.y} air photo`,chip:`${P.y} photo`,sub:P.sub+(isPro()||P.free?'':' Free plan: the sample area only.'),
-  make:()=>P.url?new FallbackTiles(P.url,{maxNativeZoom:P.mz||19,maxZoom:21,minZoom:P.mz?9:0,...(P.free?{}:freeBounds()),attribution:'Air photos: Ontario Ministry of Natural Resources (OGL-Ontario)'})
-    :new FallbackTiles('',{urlFn:airPhotoUrl(P.svc),maxNativeZoom:19,maxZoom:21,minZoom:10,...freeBounds(),attribution:'Air photos: Ontario Ministry of Natural Resources (OGL-Ontario)'})}});
+  make:()=>new FallbackTiles(P.url,{maxNativeZoom:P.mz||19,maxZoom:21,minZoom:P.url===PHOTO_URL?0:9,...(P.free?{}:freeBounds()),attribution:'Air photos: Ontario Ministry of Natural Resources (OGL-Ontario)'})}});
 OVL.lots={name:'Lot lines',chip:'Lots',sub:'Ontario lots and concessions, the way farmland is described in deeds. Zoom in to see lot numbers; tap a lot for details.',make:lotsLayer};
-async function detectLidar(){try{const r=await fetch(LIDAR_WMS+'?service=WMS&request=GetCapabilities&version=1.3.0');if(!r.ok)return;
-  const x=new DOMParser().parseFromString(await r.text(),'text/xml');
-  const names=[...x.getElementsByTagName('Layer')].map(l=>{const n=[...l.children].find(c=>c.localName==='Name');return n&&n.textContent.trim()}).filter(Boolean);
-  const pick=names.find(n=>/^dtm.*hillshade/i.test(n))||names.find(n=>/hillshade/i.test(n)&&!/dsm/i.test(n))||names.find(n=>/hillshade/i.test(n));if(!pick)return;
-  const crs=new Set([...x.getElementsByTagName('CRS'),...x.getElementsByTagName('SRS')].map(c=>c.textContent.trim()));
-  const cfg={layer:pick,crs:crs.has('EPSG:3857')?'EPSG:3857':crs.has('EPSG:4326')?'EPSG:4326':'EPSG:3857'};
-  if(cfg.layer!==lidarCfg.layer||cfg.crs!==lidarCfg.crs){lidarCfg=cfg;ls.set('lidarCfg',cfg);if(lyr.lidar)lyr.lidar.redraw()}}catch(e){}}
 let stack=ls.get('stack',[]),focusId=ls.get('focus',null);const lyr={};
 /* ---------- Library topos: OCUL historical topo maps, pre-lined-up, served from our Cloudflare map server ---------- */
 let topos=ls.get('topos',[]),topoCat=null,topoOffer=[];   // topos = maps the user added: {id,t,y,sc,b:[s,w,n,e]}
@@ -1634,7 +1619,7 @@ function tileRanges(b,maxZ){const out=[];for(let z=MIN_Z;z<=maxZ;z++){const n=2*
   out.push({z,x0,x1,y0,y1,count:(x1-x0+1)*(y1-y0+1)})}return out}
 // each download source: how to build a tile address, its deepest zoom, and a size guess per tile
 const SRC={street:{u:(x,y,z)=>L.Util.template(BASE_URL,{x,y,z}),mz:15,kb:2},sat:{u:(x,y,z)=>L.Util.template(SAT_URL,{x,y,z}),mz:19,kb:22},topo:{u:(x,y,z)=>L.Util.template(TOPO_URL,{x,y,z}),mz:19,kb:14},
-  lidar:{u:wmsUrl,mz:LIDAR_MAXZ,kb:60},shade:{u:(x,y,z)=>L.Util.template(SHADE_URL,{x,y,z}),mz:SHADE_MAXZ,kb:3}};
+  lidar:{u:(x,y,z)=>L.Util.template(LIDAR_URL,{x,y,z}),mz:LIDAR_MAXZ,kb:190},shade:{u:(x,y,z)=>L.Util.template(SHADE_URL,{x,y,z}),mz:SHADE_MAXZ,kb:3}};
 // our street map is tiny, so every download includes it
 const tpls=layers=>['street',...((PERSONAL?{sat:['sat'],both:['sat','topo'],lidar:['sat','lidar','shade'],all:['sat','topo','lidar','shade']}:{sat:[],both:[],lidar:['lidar','shade'],all:['lidar','shade']})[layers]||[])];
 // added library topos that overlap an area: their tiles, clipped to the map sheet, up to z16
@@ -1843,7 +1828,7 @@ addEventListener('resize',()=>{if(!$('#tour').hidden)tourShow()});
 (async()=>{try{maps=await all('maps');pins=await all('pins');props=await all('props');drawProps();updBadge();const n=dueList().length;if(n)setTimeout(()=>toast(`${n} landowner follow-up${n>1?'s':''} due. Tap Land.`),1200);
   else{const last=ls.get('lastBackup',0),nag=ls.get('bkNag',0),stuff=maps.length+pins.length+props.length;
     if(stuff>=3&&Date.now()-last>30*864e5&&Date.now()-nag>7*864e5){ls.set('bkNag',Date.now());setTimeout(()=>toast(last?'It\'s been a month since your last backup. Finds log → Backup & restore.':'Your maps and records live only on this phone. Make a backup: Finds log → Backup & restore.'),1500)}}}catch(e){toast('Storage unavailable: private browsing? Maps won\'t be saved.')}
-  syncStack();applyStack();drawPins();detectLidar();
+  syncStack();applyStack();drawPins();
   if(ls.get('skipHome',false))hideHome();else renderHome();if(!ls.get('toured',false)&&!ls.get('hunter',''))setTimeout(()=>{if(!$('#home').hidden)$('#homeTour').animate([{transform:'scale(1)'},{transform:'scale(1.04)'},{transform:'scale(1)'}],{duration:900,iterations:3})},1600)})();
 window.__og={fitAffine,map,cal:()=>[calImgMap,calLiveMap],inPoly,areaM2,tileUrls,countFor}; // test hook
 }
