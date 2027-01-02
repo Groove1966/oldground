@@ -62,12 +62,12 @@ export default {
     let t;
     try { t = await p.getZxy(+z, +x, +y); }
     catch (e) { archives.delete(map); if (map.startsWith('ph2020/')) return new Response(null, { status: 204, headers: { ...CORS, 'Cache-Control': 'public, max-age=3600' } }); return new Response('not found', { status: 404, headers: CORS }); }
-    // big NRCan air photo years keep zoom 17 in pieces <map>/17-<x>>5>-<y>>5>.pmtiles (tools/napl/splitpack.py)
-    if (!t && +z === 17 && map.startsWith('napl-')) {
-      const piece = `${map}/17-${+x >> 5}-${+y >> 5}`;
+    // big NRCan air photo years keep zoom 17 (and for the biggest, 16) in pieces <map>/<z>-<x>>5>-<y>>5>.pmtiles (tools/napl/splitpack.py)
+    if (!t && (+z === 17 || +z === 16) && map.startsWith('napl-')) {
+      const piece = `${map}/${+z}-${+x >> 5}-${+y >> 5}`;
       let q = archives.get(piece);
       if (!q) { q = new PMTiles(new R2Source(env.MAPS, piece + '.pmtiles'), cache); archives.set(piece, q); }
-      try { t = await q.getZxy(17, +x, +y); } catch (e) { archives.delete(piece); }
+      try { t = await q.getZxy(+z, +x, +y); } catch (e) { archives.delete(piece); }
     }
     if (!t) return new Response(null, { status: 204, headers: { ...CORS, 'Cache-Control': 'public, max-age=86400' } });
     const res = new Response(t.data, { headers: { ...CORS, 'Content-Type': ext === 'mvt' ? 'application/x-protobuf' : 'image/webp', 'Cache-Control': 'public, max-age=2592000, immutable' } });

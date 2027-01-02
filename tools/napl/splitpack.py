@@ -1,7 +1,8 @@
 # splitpack.py <xyz_tile_dir> <outdir> <item>
 # For air photo mosaics too big to upload as one file (over ~300 MB): packs zooms up to 16 into <outdir>/<item>.pmtiles
 # and cuts zoom 17 into pieces <outdir>/<item>/17-<x>>5>-<y>>5>.pmtiles (32 x 32 tiles each, a few MB to tens of MB).
-# The map server reads the main file first and falls back to the piece for zoom 17.
+# If zooms up to 16 are still too big for one upload, zoom 16 is cut into pieces the same way (16-<x>>5>-<y>>5>).
+# The map server reads the main file first and falls back to the piece for zoom 16 or 17.
 import os, sys, math
 from pmtiles.writer import write
 from pmtiles.tile import zxy_to_tileid, TileType, Compression
@@ -33,11 +34,13 @@ def pack(ts, out, name):
                    {'name': name, 'format': 'webp', 'attribution': 'National Air Photo Library, Natural Resources Canada (Open Government Licence - Canada)'})
 
 os.makedirs(f'{outdir}/{item}', exist_ok=True)
-pack([t for t in tiles if t[0] < 17], f'{outdir}/{item}.pmtiles', item)
+size = lambda t: os.path.getsize(f'{src}/{t[0]}/{t[1]}/{t[2]}.webp')
+cut = 16 if sum(size(t) for t in tiles if t[0] < 17) > 260_000_000 else 17   # lowest zoom that goes into pieces
+pack([t for t in tiles if t[0] < cut], f'{outdir}/{item}.pmtiles', item)
 pieces = {}
 for t in tiles:
-    if t[0] == 17: pieces.setdefault((t[1] >> S, t[2] >> S), []).append(t)
-for (a, b), ts in sorted(pieces.items()):
-    pack(ts, f'{outdir}/{item}/17-{a}-{b}.pmtiles', f'{item} 17-{a}-{b}')
-print(item, 'main', os.path.getsize(f'{outdir}/{item}.pmtiles'), 'bytes +', len(pieces), 'zoom-17 pieces, largest',
+    if t[0] >= cut: pieces.setdefault((t[0], t[1] >> S, t[2] >> S), []).append(t)
+for (z, a, b), ts in sorted(pieces.items()):
+    if not os.path.exists(f'{outdir}/{item}/{z}-{a}-{b}.pmtiles'): pack(ts, f'{outdir}/{item}/{z}-{a}-{b}.pmtiles', f'{item} {z}-{a}-{b}')
+print(item, 'main', os.path.getsize(f'{outdir}/{item}.pmtiles'), 'bytes +', len(pieces), f'pieces from zoom {cut}, largest',
       max(os.path.getsize(f'{outdir}/{item}/{f}') for f in os.listdir(f'{outdir}/{item}')), 'bytes')
