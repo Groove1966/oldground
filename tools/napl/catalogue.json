@@ -2,7 +2,8 @@
  "ready": [
   "napl-markham-1960",
   "napl-markham-1974",
-  "napl-ottawa-1950"
+  "napl-ottawa-1950",
+  "napl-ottawa-1960"
  ],
  "items": [
   {
@@ -103,7 +104,8 @@
     -76.2124,
     45.6641,
     -75.2956
-   ]
+   ],
+   "r": 1
   },
   {
    "id": "napl-ottawa-1950",
