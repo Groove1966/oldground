@@ -5,7 +5,8 @@
   "napl-ottawa-1950",
   "napl-ottawa-1960",
   "napl-ottawa-1973",
-  "napl-ottawa-1994"
+  "napl-ottawa-1994",
+  "napl-ottawa-2001"
  ],
  "items": [
   {
@@ -50,7 +51,8 @@
     -76.2057,
     45.6229,
     -75.3206
-   ]
+   ],
+   "r": 1
   },
   {
    "id": "napl-ottawa-1994",
