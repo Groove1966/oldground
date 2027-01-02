@@ -1,7 +1,8 @@
 #!/bin/bash
-# batch.sh <worker#> <workers> : build + publish every map in batch_list.txt (resumable)
+# batch.sh <worker#> <workers> [list] : build + publish every map in the list (default batch_list.txt; resumable).
+# A map is published only if its corners pass all four checks (shape, edge band, rectangle, frame lines); otherwise it is held in review.txt.
 cd /tmp/claude-0/s/786938536169/scratchpad/topo
-W=$1; NW=$2; mkdir -p qa work
+W=$1; NW=$2; LIST=${3:-batch_list.txt}; mkdir -p qa work
 i=0
 while read ID SRC SHEET SC; do
   i=$((i+1)); [ $(( (i-1) % NW )) -eq $W ] || continue
@@ -27,6 +28,11 @@ PY
     cp "$T/corners.json" "qa/$ID.corners.json"
     EB=$(python3 edgeband.py "$J" "$T/corners.json")
     V=$(echo "$EB" | python3 -c "import json,sys;d=json.load(sys.stdin);o=max(d['out'].values());i=min(d['in'].values());print('bad' if o>0.09 else 'review' if i<0.03 else 'ok')")
+    # two more checks on the corners: the frame is a true rectangle, and frame lines really run from each corner
+    R=$(python3 rectcheck.py "qa/$ID.corners.json" | awk '{print $4}')
+    CL=$(python3 cornerline.py qa "$ID" | awk '{print $3}')
+    if [ "$V" != bad ] && [ "$R" = ok ] && [ "$CL" = ok ]; then V=ok
+    elif [ "$V" != bad ]; then V=review; EB="$EB rect=$R lines=$CL"; fi
     if [ "$V" = ok ]; then
       ./publish.sh "$T" "$ID" > /dev/null 2>work/pub_$ID.txt || echo "$ID upload" >> failed.txt
     elif [ "$V" = review ]; then
@@ -40,5 +46,5 @@ PY
   fi
   rm -rf "$J" "$T"
   sleep 2
-done < batch_list.txt
+done < "$LIST"
 echo "worker $W finished"
