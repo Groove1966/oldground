@@ -71,6 +71,21 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 .sheet header{display:flex;align-items:center;gap:10px;padding:14px 16px 10px;border-bottom:1px solid var(--line)}
 .sheet header h2{margin:0;font-size:19px;flex:1}
 .sheet .body{overflow-y:auto;padding:14px 16px 20px;-webkit-overflow-scrolling:touch}
+.tsrow{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;padding:4px 2px 12px;-webkit-overflow-scrolling:touch}
+.tscard{flex:none;width:150px;scroll-snap-align:start;background:#242320;border-radius:14px;overflow:hidden;border:1px solid var(--line);padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.tscard[hidden]{display:none}
+.tsimg{position:relative;width:150px;height:150px;overflow:hidden;background:#34322c}
+.tsimg img{position:absolute;max-width:none}
+.tsimg::after{content:'';position:absolute;left:50%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border:2.5px solid #FF5A36;border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.55)}
+.tscard.lock .tsimg{background:repeating-linear-gradient(45deg,#2c2a25 0 10px,#34322c 10px 20px)}
+.tscard.lock .tsimg::after{display:none}
+.tscard.lock .tsimg::before{content:"🔒";position:absolute;left:0;right:0;top:52px;text-align:center;font-size:30px}
+.tscap{padding:8px 10px 10px;display:flex;flex-direction:column;gap:2px}
+.tscap b{font-size:22px;line-height:1.1}.tscap span{font-size:13px}.tscap small{font-size:12px;opacity:.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tszoom{display:flex;align-items:center;justify-content:center;gap:14px;margin:4px 0 2px}
+.tszoom button{background:#2b2a26;color:inherit;border:1px solid var(--line);border-radius:10px;padding:8px 14px;font:inherit}
+.tszoom span{font-size:13px;opacity:.7;min-width:56px;text-align:center}
+.hold .tsgo{font-weight:700}
 .x{min-width:44px;min-height:44px;border-radius:12px;background:rgba(255,255,255,.08);font-size:15px;font-weight:600;padding:0 12px}
 .primary{min-height:48px;border-radius:14px;background:var(--acc);color:#fff;font-weight:700;padding:0 18px}
 .ghost{min-height:44px;border-radius:12px;background:rgba(255,255,255,.08);padding:0 14px;font-weight:600}
@@ -369,7 +384,7 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
     <div class="seg" id="zoneSeg"><button data-v="1" aria-pressed="true">Show</button><button data-v="0" aria-pressed="false">Hide</button></div>
     <label>Town and road names on the map</label>
     <div class="seg" id="lblSeg"><button data-v="1" aria-pressed="false">Show</button><button data-v="0" aria-pressed="true">Hide</button></div>
-    <p class="note">Tip: add an 1877 atlas plate, a 1930s topo and the 1954 air photo for the same area, then tap the year chips up top to flip through time. Tap the walking-person button (top right), then a spot, for Street View or Google Earth 3D of it today.</p>
+    <p class="note">Tip: press and hold any spot and tap <b>This spot through time</b> to see it on every old map and air photo side by side. Or add a few maps for the same area and tap the year chips up top to flip through time. Tap the walking-person button (top right), then a spot, for Street View or Google Earth 3D of it today.</p>
 
     <h3>Offline areas</h3>
     <p class="note" id="offIntro">Frame the area you'll hunt on screen, then download its satellite and topo tiles here so the map works with no signal. Ready-made topo maps you've added come along automatically; your own old maps are already stored on the phone.</p>
@@ -437,6 +452,15 @@ details.strat[open] summary{border-bottom:1px solid var(--line)}
   <div class="body" id="scoutBody"></div>
 </section>
 
+<section id="stripSheet" class="sheet" aria-label="This spot through time">
+  <header><h2>This spot through time</h2><button class="x" data-close>Done</button></header>
+  <div class="body">
+    <p class="note" id="stripNote" style="margin-top:0"></p>
+    <div id="stripRow" class="tsrow"></div>
+    <div class="tszoom"><button data-z="-1" aria-label="Show more around the spot">− Wider</button><span id="stripZ"></span><button data-z="1" aria-label="Show closer to the spot">Closer +</button></div>
+    <p class="note">Swipe along the years. Tap one to show it on the map.</p>
+  </div>
+</section>
 <section id="proSheet" class="sheet" aria-label="OldGround Pro">
   <header><h2>OldGround Pro</h2><button class="x" data-close>Done</button></header>
   <div class="body">
@@ -991,7 +1015,7 @@ async function renderTopoList(){const l=$('#topoList');if(!l)return;const cat=aw
 function renderMapList(){renderTopoList();const l=$('#mapList');
   l.innerHTML=maps.length?[...maps].sort((a,b)=>(a.year||9999)-(b.year||9999)).map(m=>`<li data-id="${esc(m.id)}"><img class="thumb" src="${urlFor(m)}" alt=""><div class="t"><b>${esc(m.name)}</b><small>${esc(m.year||'Year unknown')} · ${m.points.length} points${m.rms!=null?` · ±${Math.round(m.rms)} m`:''}</small></div>
     <button class="ghost" data-a="show">${ent(m.id)&&ent(m.id).vis?'Showing':'Show'}</button><button class="ghost" data-a="more" aria-label="More">•••</button></li>`).join('')
-    :`<li class="empty"><div><b>No old maps yet.</b><ol><li>Save a scan to your iPhone (a county atlas plate from Canadiana, an OCUL topo, a 1954 air photo).</li><li>Tap Add a map and pick it.</li><li>Line up 3 to 6 matching spots. That's it.</li></ol></div></li>`;
+    :`<li class="empty"><div><b>No old maps yet.</b><ol><li>Save a scan to your iPhone (an old topo, atlas plate or air photo you have the right to use).</li><li>Tap Add a map and pick it.</li><li>Line up 3 to 6 matching spots. That's it.</li></ol></div></li>`;
   l.querySelectorAll('li[data-id]').forEach(li=>{const id=li.dataset.id;
     li.querySelector('[data-a=show]').onclick=()=>{soloMap(id);const l=layerFor(id);if(l)map.fitBounds(l.bounds());closeSheets()};
     li.querySelector('[data-a=more]').onclick=()=>mapMenu(id)})}
@@ -1121,11 +1145,43 @@ const svUrl=ll=>`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=$
 const earthUrl=ll=>`https://earth.google.com/web/@${ll.lat.toFixed(6)},${ll.lng.toFixed(6)},350a,900d,35y,0h,55t,0r`;
 function spotMenu(ll){toastEl.classList.remove('show');const c=`${ll.lat.toFixed(6)}, ${ll.lng.toFixed(6)}`;
   const el=document.createElement('div');
-  el.innerHTML=`<small>${c}</small><a class="sv" href="${svUrl(ll)}" target="_blank" rel="noopener">👁 Street View here</a><a href="${earthUrl(ll)}" target="_blank" rel="noopener">🌍 Google Earth 3D here</a><button data-a="pin">📍 Pin this spot</button><button data-a="copy">⧉ Copy location</button>`;
+  el.innerHTML=`<small>${c}</small><button data-a="strip" class="tsgo">⏳ This spot through time</button><a class="sv" href="${svUrl(ll)}" target="_blank" rel="noopener">👁 Street View here</a><a href="${earthUrl(ll)}" target="_blank" rel="noopener">🌍 Google Earth 3D here</a><button data-a="pin">📍 Pin this spot</button><button data-a="copy">⧉ Copy location</button>`;
   const pop=L.popup({className:'hold',autoPanPadding:[20,90]}).setLatLng(ll).setContent(el).openOn(map);
   el.querySelectorAll('a').forEach(a=>a.onclick=()=>{map.closePopup(pop);if(!navigator.onLine)toast('That needs a signal.')});
   el.querySelector('[data-a=pin]').onclick=()=>{map.closePopup(pop);openPin({id:uid(),lat:ll.lat,lng:ll.lng,acc:null,picked:true,type:'lead',mapId:focusMapId()})};
+  el.querySelector('[data-a=strip]').onclick=()=>{map.closePopup(pop);timeStrip(ll)};
   el.querySelector('[data-a=copy]').onclick=async()=>{map.closePopup(pop);try{await navigator.clipboard.writeText(c);toast('Location copied')}catch(err){toast(c)}}}
+/* ---------- Time Strip: one spot on every old map and air photo, side by side ---------- */
+const TS=150;let tsLL=null,tsZ=15;
+async function timeStrip(ll){tsLL=ll;tsZ=15;openSheet('#stripSheet');$('#stripRow').innerHTML='<p class="note">Finding every map of this spot…</p>';await renderStrip()}
+function tsLayers(cat,ll){const inB=m=>ll.lat>=m.b[0]&&ll.lat<=m.b[2]&&ll.lng>=m.b[1]&&ll.lng<=m.b[3],out=[],seen=new Set();
+  for(const m of (cat||[]).filter(m=>m.r&&inB(m)).sort((a,b)=>a.y-b.y||a.sc-b.sc)){const k=m.y+'|'+(m.k||m.sc);if(seen.has(k))continue;seen.add(k);
+    out.push({y:m.y,what:m.k==='photo'?'Air photo':m.sc===25000?'Detailed topo map':'Topo map',sub:m.t,url:topoUrl(m.id),mz:m.mz||(m.sc===25000?17:16),topo:m})}
+  for(const P of PHOTO_YEARS)out.push({y:P.y,what:'Ontario air photo',sub:'Geospatial Ontario',url:P.url,mz:P.mz||19,grid:P.grid,photo:P.id,free:P.free});
+  return out.sort((a,b)=>a.y-b.y)}
+function tsFill(box,Lr,z,ll,card){const zn=Math.min(z,Lr.mz),sc=2**(z-zn),k=2**zn*256,
+    px=(ll.lng+180)/360*k,py=(1-Math.asinh(Math.tan(ll.lat*Math.PI/180))/Math.PI)/2*k;
+  let dx=0,dy=0;if(Lr.grid){const r=156543.03392804097/2**zn;dx=Math.round(191.6572108/r);dy=Math.round(10203591.657211/r)}   // Esri's offset grid (2006, 2008)
+  const h=TS/2/sc;let n=0,bad=0,ok=0;
+  for(let tx=Math.floor((px-h+dx)/256);tx<=Math.floor((px+h+dx)/256);tx++)for(let ty=Math.floor((py-h+dy)/256);ty<=Math.floor((py+h+dy)/256);ty++){
+    const img=new Image();n++;img.alt='';img.draggable=false;
+    img.style.cssText=`left:${(tx*256-dx-px)*sc+TS/2}px;top:${(ty*256-dy-py)*sc+TS/2}px;width:${256*sc}px;height:${256*sc}px`;
+    img.onload=()=>{ok++};img.onerror=()=>{img.hidden=true;if(++bad===n&&!ok){card.hidden=true;tsCount()}};   // nothing here: hide the year
+    img.src=passQ(L.Util.template(Lr.url,{z:zn,x:tx,y:ty}));box.appendChild(img)}}
+function tsCount(){const n=$$('#stripRow .tscard:not([hidden])').length,maps=$$('#stripRow .tscard[data-old]:not([hidden])').length;
+  $('#stripNote').textContent=n?`${maps?maps+' old map'+(maps>1?'s':'')+' and ':''}${n-maps} air photo${n-maps===1?'':'s'} of this exact spot, oldest first. The ring marks the spot.`:'No maps or photos cover this spot yet.'}
+async function renderStrip(){const ll=tsLL,cat=await loadTopoCat(),open=isPro()||FREE_AREA.contains(ll),row=$('#stripRow');
+  const Ls=tsLayers(cat,ll).filter(l=>open||l.free||l.topo);row.innerHTML='';
+  for(const Lr of Ls){const locked=!open&&!Lr.free,card=document.createElement('button');card.className='tscard'+(locked?' lock':'');
+    if(Lr.topo&&Lr.topo.k!=='photo')card.dataset.old=1;
+    card.innerHTML=`<div class="tsimg"></div><div class="tscap"><b>${Lr.y}</b><span>${esc(Lr.what)}${locked?' · Pro':''}</span><small>${esc(Lr.sub)}</small></div>`;
+    row.appendChild(card);if(!locked)tsFill(card.firstChild,Lr,tsZ,ll,card);
+    card.onclick=()=>{if(locked){openPro('See every old map of a spot, side by side, anywhere in southern Ontario.');return}
+      closeSheets();if(Lr.topo)addTopo(Lr.topo);else{soloMap(Lr.photo);applyStack();toast(`${Lr.y} air photo showing`)}
+      map.setView(ll,Math.max(map.getZoom(),15))}}
+  tsCount();if(!open&&Ls.some(l=>!l.free))$('#stripNote').textContent+=' Old maps outside the free area are part of Pro.';
+  $('#stripZ').textContent=['Widest','Wide','Normal','Close','Closest'][tsZ-13]||''}
+$$('#stripSheet [data-z]').forEach(b=>b.onclick=()=>{const z=Math.min(17,Math.max(13,tsZ+ +b.dataset.z));if(z!==tsZ){tsZ=z;renderStrip()}});
 let svPick=false;
 function setPick(on){svPick=on;$('#svBtn').setAttribute('aria-pressed',on);$('#map').classList.toggle('picking',on);if(on){map.closePopup();toast('Now tap the spot you want to see')}}
 $('#svBtn').onclick=()=>setPick(!svPick);
@@ -1299,7 +1355,7 @@ async function guideCentury(kind,back){const K=CENT[kind];ls.set('gsec',`century
     <p class="note">Schools and parks are public or board land: ask the school board or the town before you detect, and only outside school hours.</p>`;
   $$('#gBody .clist [data-i]').forEach(b=>b.onclick=()=>{const s=list[+b.dataset.i],o=oldest(s);closeSheets();map.setView([s.lat,s.lng],15);
     if(o){addTopo(o);const e=ent('T:'+o.id);if(e){e.op=70;applyStack()}toast(`${s.name}: ${o.t} ${o.y} map on. Is the ${K.noun} in the same spot? Swipe ‹|› or slide to compare.`)}
-    else toast(`${s.name}: no ready-made old map here yet. Try the 1954 air photo or Layers.`)});
+    else toast(`${s.name}: no ready-made old map here yet. Press and hold a spot to see every map and photo of it.`)});
   $('#gBody').scrollTop=0}
 $('#guideBtn').onclick=()=>{guideHome();openSheet('#guideSheet')};
 
@@ -1811,7 +1867,7 @@ $('#avSave').onclick=()=>{ls.set('avatar',avSel);ls.set('hunter',$('#avName').va
 
 const TOUR=[
  {t:'Welcome to OldGround',p:'A quick walk through the buttons, about two minutes. Tap Next to go on, or Skip any time. You can replay it from the Field guide (the book button).'},
- {el:'#map',t:'The map',p:'Drag to move, pinch to zoom. <b>Press and hold</b> any spot for Street View, Google Earth, or to drop a pin there.',pad:-60},
+ {el:'#map',t:'The map',p:'Drag to move, pinch to zoom. <b>Press and hold</b> any spot to see it through time on every old map and air photo, or for Street View, Google Earth, or to drop a pin there.',pad:-60},
  {el:'#chips',t:'Flip through time',p:'Each chip is an old map or air photo year for this area: 1870s atlases, 1930s topos, air photos. Tap one to lay it over today\'s map.'},
  {el:'#dock .slider',t:'Now and Then',p:'Slide to fade between today and the old map. The button on the right gives you a <b>swipe</b> line to compare side by side.'},
  {el:'#searchBtn',t:'Search',p:'Find a town, an old hamlet that\'s gone from today\'s maps, a lot and concession (“lot 12 con 7 Garafraxa”), or coordinates. Search results also offer <b>Scout</b>: a research guide for that place (Pro).'},
